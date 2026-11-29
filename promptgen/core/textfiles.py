@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 
 TEXT_EXTENSIONS = (".txt",)
+MAX_TEXT_FILE_BYTES = 10 * 1024 * 1024  # a prompt file is a few KB; refuse e.g. a huge log by mistake
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff")
 
 
@@ -43,5 +44,8 @@ def folder_fingerprint(folder: str, extensions: tuple[str, ...] = TEXT_EXTENSION
 
 
 def read_text_file(path: str) -> str:
+    size = os.path.getsize(path)
+    if size > MAX_TEXT_FILE_BYTES:
+        raise ValueError(f"{path} is {size // (1024 * 1024)} MB, too big for a prompt file (limit 10 MB).")
     with open(path, "r", encoding="utf-8-sig") as f:
         return f.read().strip()

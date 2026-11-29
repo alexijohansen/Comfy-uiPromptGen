@@ -86,6 +86,7 @@ Sends a prompt to a local Ollama model, with your instruction as the system prom
 | `temperature` | FLOAT | 0 to 2. Higher values give more varied rewrites. Default 0.7. |
 | `seed` | INT | Passed to the model. Changing it gives a new rewrite for the same prompt. Not every model gives the same output for the same seed. |
 | `thinking` | BOOLEAN | Off by default: the model is asked not to "think" first. This makes it faster and keeps the reasoning out of the output. Turn it on only for models where you want that. |
+| `keep_model_loaded` | BOOLEAN | Off by default: Ollama unloads the model right after each rewrite, so its video memory is free again for ComfyUI's own models. Turn it on to keep the model loaded for 5 minutes, which makes the next rewrite faster but leaves less memory for image generation. |
 
 | Output | Type | Description |
 |---|---|---|
@@ -93,6 +94,7 @@ Sends a prompt to a local Ollama model, with your instruction as the system prom
 
 Notes:
 - The `model` list is read from `http://localhost:11434` when ComfyUI loads the node list. If Ollama wasn't running then, the list shows *"(no models found - is Ollama running?)"*. Start Ollama and press **R**.
+- A rewrite is capped at about 2048 tokens, so a model that keeps talking can't fill up memory.
 - Example instruction for a style template:
   ```
   You write prompts for an image generator. Turn the user's short idea into one detailed
@@ -196,7 +198,7 @@ Works like the Batch Text Loader, but for images. Each run loads the next image 
 | Output | Type | Description |
 |---|---|---|
 | `image` | IMAGE | The image, the same as Load Image gives (EXIF rotation applied). |
-| `mask` | MASK | From the image's transparency, 1 where it is transparent. All zeros for images without transparency. |
+| `mask` | MASK | From the image's transparency, 1 where it is transparent. A small 64x64 mask of zeros for images without transparency, like ComfyUI's Load Image. |
 | `name` | STRING | The file name without extension, for example `prompt_0001`. Useful as the `filename` for what you save. |
 | `index` | INT | How far into the folder this run is (0, 1, 2 ...). With `random_order` this counts runs, not the image's place in name order. |
 | `total` | INT | How many images are in the folder. |

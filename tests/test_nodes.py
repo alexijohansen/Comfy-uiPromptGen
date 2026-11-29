@@ -138,3 +138,15 @@ def test_batch_image_empty_folder_is_a_clear_error(out):
     (out / "empty").mkdir()
     with pytest.raises(FileNotFoundError, match="No .png"):
         PromptGenBatchImage().run("empty", 0, True, "start over", random_order=True, random_seed=1)
+
+
+def test_huge_text_file_is_refused(tmp_path, monkeypatch):
+    from promptgen.core import textfiles
+
+    path = tmp_path / "big.txt"
+    path.write_text("x" * 100, encoding="utf-8")
+    monkeypatch.setattr(textfiles, "MAX_TEXT_FILE_BYTES", 50)
+    with pytest.raises(ValueError, match="too big"):
+        textfiles.read_text_file(str(path))
+    monkeypatch.setattr(textfiles, "MAX_TEXT_FILE_BYTES", 1000)
+    assert textfiles.read_text_file(str(path)) == "x" * 100

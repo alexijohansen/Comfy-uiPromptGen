@@ -58,6 +58,12 @@ def test_generate_sends_think_false_and_cleans_reply(ollama):
     assert ollama_client.generate(ollama, "m", "do it", "a cat", seed=2**40 + 5, temperature=0.7) == "REWRITTEN a cat"
     sent = FakeOllama.requests[0]
     assert sent["think"] is False and sent["system"] == "do it" and sent["options"]["seed"] == 5
+    assert sent["keep_alive"] == 0 and sent["options"]["num_predict"] == ollama_client.MAX_REPLY_TOKENS
+
+
+def test_generate_can_keep_model_loaded(ollama):
+    ollama_client.generate(ollama, "m", "i", "x", 1, 0.7, keep_loaded=True)
+    assert FakeOllama.requests[-1]["keep_alive"] == "5m"
 
 
 def test_generate_retries_without_think(ollama):

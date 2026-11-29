@@ -12,6 +12,7 @@ DEFAULT_URL = "http://localhost:11434"
 MODEL_LIST_TIMEOUT = 1.0  # seconds; ComfyUI waits for this when it builds the node list
 MODEL_LIST_CACHE_SECONDS = 10.0
 GENERATE_TIMEOUT = 600
+MAX_REPLY_TOKENS = 2048  # a rewritten prompt is far shorter; stops a runaway model filling memory
 
 THINK_RE = re.compile(r"<think>.*?</think>|<\|channel>.*?<channel\|>", re.DOTALL)
 THINK_END_MARKERS = ("</think>", "<channel|>")
@@ -70,9 +71,12 @@ def _request(endpoint: str, body: dict, timeout: float) -> dict:
 
 
 def generate(url: str, model: str, instruction: str, prompt: str, seed: int,
-             temperature: float, thinking: bool = False, timeout: float = GENERATE_TIMEOUT) -> str:
+             temperature: float, thinking: bool = False, timeout: float = GENERATE_TIMEOUT,
+             keep_loaded: bool = False) -> str:
     """Rewrite prompt with model, using instruction as the system prompt. Returns the cleaned reply.
 
+    keep_loaded=False asks Ollama to unload the model right after answering, so it doesn't hold
+    GPU memory that ComfyUI needs for image generation. True keeps it loaded for 5 minutes (faster).
     'think' is always sent (false by default) because some models think unless told not to.
     Models or Ollama versions that reject the flag are retried once without it.
     """
@@ -83,7 +87,8 @@ def generate(url: str, model: str, instruction: str, prompt: str, seed: int,
         "prompt": prompt,
         "stream": False,
         "think": bool(thinking),
-        "options": {"seed": seed % (2**31), "temperature": temperature},
+        "keep_alive": "5m" if keep_loaded else 0,
+        "options": {"seed": seed % (2**31), "temperature": temperature, "num_predict": MAX_REPLY_TOKENS},
     }
     try:
         data = _request(endpoint, body, timeout)

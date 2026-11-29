@@ -22,4 +22,4 @@ def test_jpeg_has_empty_mask_and_listing(tmp_path):
     (tmp_path / "c.txt").write_text("x")
     assert list_image_files(str(tmp_path)) == ["a.webp", "B.jpg"]
     rgb, mask = load_image_arrays(str(tmp_path / "B.jpg"))
-    assert rgb.shape == (4, 5, 3) and mask.shape == (4, 5) and not mask.any()
+    assert rgb.shape == (4, 5, 3) and mask.shape == (64, 64) and not mask.any()
