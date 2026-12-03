@@ -2,11 +2,14 @@
 
 from .nodes.batch import PromptGenBatchImage, PromptGenBatchText
 from .nodes.counter import PromptGenCounter
+from .nodes.load_file import PromptGenLoadImageFile, PromptGenLoadTextFile
 from .nodes.ollama import PromptGenOllamaRewrite
+from .nodes.paired import PromptGenPairedFilenames
 from .nodes.random_float import PromptGenRandomFloat
 from .nodes.settings import PromptGenSaveSettings
-from .nodes.video import (PromptGenBatchVideo, PromptGenSaveVideoHQ, PromptGenSaveVR180, PromptGenVR180,
-                          PromptGenVR180Settings, PromptGenVR180Stereo)
+from .nodes.video import (PromptGenBatchVideo, PromptGenSaveVideoHQ, PromptGenSaveVR180, PromptGenSaveVR180Image,
+                          PromptGenVR180, PromptGenVR180Settings, PromptGenVR180Stereo)
+from .nodes.vr180_flat import PromptGenBatchVR180ToFlat, PromptGenVR180ToFlat
 from .nodes.text import PromptGenLineList, PromptGenShowText, PromptGenTemplate
 
 _NODES = {
@@ -25,6 +28,12 @@ _NODES = {
     "PromptGenVR180Stereo": (PromptGenVR180Stereo, "PromptGen Depth to VR180 Stereo (old, all settings)"),
     "PromptGenSaveVR180": (PromptGenSaveVR180, "PromptGen Save VR180 Video"),
     "PromptGenSaveVideoHQ": (PromptGenSaveVideoHQ, "PromptGen Save Video (High Quality)"),
+    "PromptGenSaveVR180Image": (PromptGenSaveVR180Image, "PromptGen Save VR180 Image"),
+    "PromptGenVR180ToFlat": (PromptGenVR180ToFlat, "PromptGen VR180 to Flat"),
+    "PromptGenBatchVR180ToFlat": (PromptGenBatchVR180ToFlat, "PromptGen Batch VR180 Video to Flat"),
+    "PromptGenPairedFilenames": (PromptGenPairedFilenames, "PromptGen Paired Filenames"),
+    "PromptGenLoadTextFile": (PromptGenLoadTextFile, "PromptGen Load Text File"),
+    "PromptGenLoadImageFile": (PromptGenLoadImageFile, "PromptGen Load Image File"),
 }
 
 NODE_CLASS_MAPPINGS = {node_id: cls for node_id, (cls, _) in _NODES.items()}

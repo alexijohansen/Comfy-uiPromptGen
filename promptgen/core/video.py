@@ -26,33 +26,62 @@ class VideoData:
 def read_video(path: str, start_frame: int = 0, max_frames: int = 0) -> VideoData:
     """Decode frames start_frame .. start_frame + max_frames - 1 (max_frames 0 = to the end),
     and the audio for the same stretch of time."""
-    import av
-
-    frames: list[np.ndarray] = []
-    with av.open(path) as container:
-        if not container.streams.video:
-            raise ValueError(f"No video stream in {path}")
-        stream = container.streams.video[0]
-        stream.thread_type = "AUTO"
-        rate = stream.average_rate or stream.guessed_rate or stream.base_rate or 30
-        fps = float(rate)
-        for i, frame in enumerate(container.decode(stream)):
-            if i < start_frame:
-                continue
-            if max_frames and len(frames) >= max_frames:
-                break
-            frames.append(frame.to_ndarray(format="rgb24"))
+    stream = VideoStream(path, start_frame, max_frames)
+    frames = list(stream)
     if not frames:
         raise ValueError(f"No frames to load from {path} (start_frame {start_frame}).")
+    audio, sample_rate = stream.audio(len(frames))
+    return VideoData(frames, stream.fps, audio, sample_rate)
 
-    audio, sample_rate = read_audio(path)
-    if audio is not None:
-        first = int(round(start_frame / fps * sample_rate))
-        last = int(round((start_frame + len(frames)) / fps * sample_rate))
-        audio = audio[:, first:last]
-        if audio.shape[1] == 0:
-            audio = None
-    return VideoData(frames, fps, audio, sample_rate)
+
+class VideoStream:
+    """Frames of a video one at a time, for nodes that turn each frame into something smaller
+    right away (holding a whole 8K clip as float images would take far too much memory).
+
+    Iterating yields (H, W, 3) uint8 arrays for frames start_frame .. start_frame + max_frames - 1."""
+
+    def __init__(self, path: str, start_frame: int = 0, max_frames: int = 0):
+        import av
+
+        self.path, self.start_frame, self.max_frames = path, start_frame, max_frames
+        with av.open(path) as container:
+            if not container.streams.video:
+                raise ValueError(f"No video stream in {path}")
+            stream = container.streams.video[0]
+            rate = stream.average_rate or stream.guessed_rate or stream.base_rate or 30
+            self.fps = float(rate)
+            self.total_frames = int(stream.frames or 0)  # 0 if the file doesn't say
+
+    def __len__(self) -> int:
+        """Frames this will yield, as far as the file says (an estimate: 0 if unknown)."""
+        left = max(self.total_frames - self.start_frame, 0)
+        return min(left, self.max_frames) if self.max_frames else left
+
+    def __iter__(self):
+        import av
+
+        with av.open(self.path) as container:
+            stream = container.streams.video[0]
+            stream.thread_type = "AUTO"
+            count = 0
+            for i, frame in enumerate(container.decode(stream)):
+                if i < self.start_frame:
+                    continue
+                if self.max_frames and count >= self.max_frames:
+                    break
+                count += 1
+                yield frame.to_ndarray(format="rgb24")
+
+    def audio(self, frame_count: int) -> tuple[np.ndarray | None, int]:
+        """The audio for frame_count frames from start_frame on."""
+        audio, sample_rate = read_audio(self.path)
+        if audio is not None:
+            first = int(round(self.start_frame / self.fps * sample_rate))
+            last = int(round((self.start_frame + frame_count) / self.fps * sample_rate))
+            audio = audio[:, first:last]
+            if audio.shape[1] == 0:
+                audio = None
+        return audio, sample_rate
 
 
 def read_audio(path: str) -> tuple[np.ndarray | None, int]:

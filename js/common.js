@@ -10,10 +10,15 @@ export const NODES = {
     batchText: "PromptGenBatchText",
     batchImage: "PromptGenBatchImage",
     batchVideo: "PromptGenBatchVideo",
+    batchVR180ToFlat: "PromptGenBatchVR180ToFlat",
+    vr180ToFlat: "PromptGenVR180ToFlat",
     stereo: "PromptGenVR180",
     stereoOld: "PromptGenVR180Stereo",
     saveSettings: "PromptGenSaveSettings",
     randomFloat: "PromptGenRandomFloat",
+    pairedFilenames: "PromptGenPairedFilenames",
+    loadTextFile: "PromptGenLoadTextFile",
+    loadImageFile: "PromptGenLoadImageFile",
 };
 
 export function getWidget(node, name) {

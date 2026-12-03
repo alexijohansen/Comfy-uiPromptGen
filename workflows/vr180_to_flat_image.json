@@ -1,0 +1,257 @@
+{
+ "last_node_id": 5,
+ "last_link_id": 4,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "LoadImage",
+   "pos": [
+    40,
+    120
+   ],
+   "size": [
+    320,
+    340
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      1
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "MASK",
+     "type": "MASK",
+     "links": [],
+     "slot_index": 1
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "widgets_values": [
+    "example.png",
+    "image"
+   ],
+   "title": "Load Image (a VR180 _180_LR photo)"
+  },
+  {
+   "id": 2,
+   "type": "PromptGenVR180ToFlat",
+   "pos": [
+    420,
+    120
+   ],
+   "size": [
+    360,
+    600
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 1
+    }
+   ],
+   "outputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      2
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "other_eye",
+     "type": "IMAGE",
+     "links": [
+      4
+     ],
+     "slot_index": 1
+    },
+    {
+     "name": "depth",
+     "type": "IMAGE",
+     "links": [],
+     "slot_index": 2
+    },
+    {
+     "name": "depth_preview",
+     "type": "IMAGE",
+     "links": [
+      3
+     ],
+     "slot_index": 3
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 4
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PromptGenVR180ToFlat"
+   },
+   "widgets_values": [
+    "left",
+    "side by side (left | right)",
+    "half equirectangular (VR180)",
+    90.0,
+    0.0,
+    0.0,
+    1920,
+    1080,
+    true,
+    64.0,
+    960,
+    0.5,
+    1.0,
+    0.0,
+    0.5,
+    30.0,
+    180.0,
+    4
+   ]
+  },
+  {
+   "id": 3,
+   "type": "SaveImage",
+   "pos": [
+    840,
+    80
+   ],
+   "size": [
+    420,
+    300
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 2
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "flat/flat"
+   ],
+   "title": "Save flat image"
+  },
+  {
+   "id": 4,
+   "type": "SaveImage",
+   "pos": [
+    840,
+    420
+   ],
+   "size": [
+    420,
+    300
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 3
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "flat/depth"
+   ],
+   "title": "Save depth (near = white)"
+  },
+  {
+   "id": 5,
+   "type": "PreviewImage",
+   "pos": [
+    1300,
+    80
+   ],
+   "size": [
+    420,
+    300
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 4
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Other eye"
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   2,
+   0,
+   "IMAGE"
+  ],
+  [
+   2,
+   2,
+   0,
+   3,
+   0,
+   "IMAGE"
+  ],
+  [
+   3,
+   2,
+   3,
+   4,
+   0,
+   "IMAGE"
+  ],
+  [
+   4,
+   2,
+   1,
+   5,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "notes": "A VR180 side-by-side photo in, a flat picture of the left eye and its depth out. Pick the image in Load Image and check layout / projection on the VR180 to Flat node."
+ },
+ "version": 0.4
+}

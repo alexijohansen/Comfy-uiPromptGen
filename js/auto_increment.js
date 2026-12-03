@@ -1,4 +1,4 @@
-// Counter and the batch loaders: with auto_increment on, the number field goes up by 1 each time
+// Counter, Paired Filenames and the batch loaders: with auto_increment on, the number field goes up by 1 each time
 // the workflow is queued, so the field always shows the next number. The backend counts too
 // (promptgen/core/counting.py), so batches get 1, 2, 3 ... even if the UI doesn't update.
 import { app } from "../../scripts/app.js";
@@ -10,6 +10,8 @@ const COUNTING_WIDGET = {
     [NODES.batchText]: "index",
     [NODES.batchImage]: "index",
     [NODES.batchVideo]: "index",
+    [NODES.batchVR180ToFlat]: "index",
+    [NODES.pairedFilenames]: "current_number",
 };
 
 function setNumber(node, widget, value) {

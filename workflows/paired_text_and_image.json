@@ -1,0 +1,347 @@
+{
+ "last_node_id": 5,
+ "last_link_id": 6,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "PromptGenPairedFilenames",
+   "pos": [
+    40,
+    120
+   ],
+   "size": [
+    340,
+    420
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "number",
+     "type": "INT",
+     "links": [],
+     "slot_index": 0
+    },
+    {
+     "name": "folder_a",
+     "type": "STRING",
+     "links": [
+      1
+     ],
+     "slot_index": 1
+    },
+    {
+     "name": "filename_a",
+     "type": "STRING",
+     "links": [
+      2
+     ],
+     "slot_index": 2
+    },
+    {
+     "name": "path_a",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 3
+    },
+    {
+     "name": "folder_b",
+     "type": "STRING",
+     "links": [
+      3
+     ],
+     "slot_index": 4
+    },
+    {
+     "name": "filename_b",
+     "type": "STRING",
+     "links": [
+      4
+     ],
+     "slot_index": 5
+    },
+    {
+     "name": "path_b",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 6
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PromptGenPairedFilenames"
+   },
+   "widgets_values": [
+    1,
+    true,
+    4,
+    "promptgen/prompts",
+    "prompt",
+    ".txt",
+    "promptgen/images",
+    "image",
+    ".png",
+    1,
+    10
+   ],
+   "title": "Paired Filenames (set folders, then Queue range)"
+  },
+  {
+   "id": 2,
+   "type": "PromptGenLoadTextFile",
+   "pos": [
+    430,
+    80
+   ],
+   "size": [
+    320,
+    150
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "folder",
+     "type": "STRING",
+     "link": 1,
+     "widget": {
+      "name": "folder"
+     }
+    },
+    {
+     "name": "filename",
+     "type": "STRING",
+     "link": 2,
+     "widget": {
+      "name": "filename"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "text",
+     "type": "STRING",
+     "links": [
+      5
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "name",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 1
+    },
+    {
+     "name": "path",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 2
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PromptGenLoadTextFile"
+   },
+   "widgets_values": [
+    "",
+    "",
+    "error"
+   ]
+  },
+  {
+   "id": 3,
+   "type": "PromptGenShowText",
+   "pos": [
+    800,
+    80
+   ],
+   "size": [
+    360,
+    260
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "text",
+     "type": "STRING",
+     "link": 5
+    },
+    {
+     "name": "filename",
+     "type": "STRING",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "name": "text",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PromptGenShowText"
+   },
+   "widgets_values": [
+    false,
+    "promptgen/text"
+   ]
+  },
+  {
+   "id": 4,
+   "type": "PromptGenLoadImageFile",
+   "pos": [
+    430,
+    380
+   ],
+   "size": [
+    320,
+    130
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "folder",
+     "type": "STRING",
+     "link": 3,
+     "widget": {
+      "name": "folder"
+     }
+    },
+    {
+     "name": "filename",
+     "type": "STRING",
+     "link": 4,
+     "widget": {
+      "name": "filename"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      6
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "mask",
+     "type": "MASK",
+     "links": [],
+     "slot_index": 1
+    },
+    {
+     "name": "name",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 2
+    },
+    {
+     "name": "path",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 3
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PromptGenLoadImageFile"
+   },
+   "widgets_values": [
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 5,
+   "type": "PreviewImage",
+   "pos": [
+    800,
+    380
+   ],
+   "size": [
+    360,
+    360
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 6
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": []
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   1,
+   2,
+   0,
+   "STRING"
+  ],
+  [
+   2,
+   1,
+   2,
+   2,
+   1,
+   "STRING"
+  ],
+  [
+   3,
+   1,
+   4,
+   4,
+   0,
+   "STRING"
+  ],
+  [
+   4,
+   1,
+   5,
+   4,
+   1,
+   "STRING"
+  ],
+  [
+   5,
+   2,
+   0,
+   3,
+   0,
+   "STRING"
+  ],
+  [
+   6,
+   4,
+   0,
+   5,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "notes": "Load a numbered prompt .txt and its image side by side. Set folder/prefix/extension for a (text) and b (image) on Paired Filenames, set queue_from and queue_to, then press 'Queue range': one run per number. Replace Show Text and Preview Image with whatever needs the text and image."
+ },
+ "version": 0.4
+}

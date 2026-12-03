@@ -49,3 +49,35 @@ def read_text_file(path: str) -> str:
         raise ValueError(f"{path} is {size // (1024 * 1024)} MB, too big for a prompt file (limit 10 MB).")
     with open(path, "r", encoding="utf-8-sig") as f:
         return f.read().strip()
+
+
+def resolve_file(folder: str, filename: str, output_dir: str | None,
+                 extensions: tuple[str, ...] = ()) -> str:
+    """Absolute path of filename inside folder (a relative folder is inside output_dir).
+
+    A filename that is already a full path ignores folder. If the file is not found and filename has
+    none of the extensions, each extension is tried in turn ('prompt_0001' finds 'prompt_0001.txt').
+    Raises FileNotFoundError naming the path it looked for.
+    """
+    filename = str(filename).strip().strip('"')
+    if not filename:
+        raise ValueError("No filename given.")
+    filename = os.path.expanduser(filename)
+    base = filename if os.path.isabs(filename) else os.path.join(resolve_folder(folder, output_dir), filename)
+    path = os.path.abspath(base)
+    if os.path.isfile(path):
+        return path
+    if not path.lower().endswith(extensions):
+        for ext in extensions:
+            if os.path.isfile(path + ext):
+                return path + ext
+    raise FileNotFoundError(f"File not found: {path}")
+
+
+def file_fingerprint(path: str) -> str:
+    """Changes whenever the file is edited, replaced or removed."""
+    try:
+        st = os.stat(path)
+        return f"{path}|{st.st_mtime_ns}|{st.st_size}"
+    except OSError as e:
+        return str(e)

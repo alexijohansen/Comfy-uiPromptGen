@@ -1,6 +1,6 @@
 # comfyui-promptgen
 
-Custom nodes for [ComfyUI](https://github.com/comfyanonymous/ComfyUI) that build random prompts from your own lists of text snippets. You can also have a local LLM rewrite the prompts through [Ollama](https://ollama.com), save the prompts and the generation settings as text files, and later load those files back in to make an image for each one. There are also video nodes: a batch video loader, a high quality Save Video, and nodes that turn mono videos into 180° 3D (VR180) videos using a depth map.
+Custom nodes for [ComfyUI](https://github.com/comfyanonymous/ComfyUI) that build random prompts from your own lists of text snippets. You can also have a local LLM rewrite the prompts through [Ollama](https://ollama.com), save the prompts and the generation settings as text files, and later load those files back in to make an image for each one. There are also video nodes: a batch video loader, a high quality Save Video, nodes that turn mono videos and photos into 180° 3D (VR180) using a depth map, and nodes that turn VR180 videos and photos back into flat ones, with depth worked out from the two eyes.
 
 All nodes are in the **PromptGen** category of the node menu, the video nodes in **PromptGen/video**.
 
@@ -20,6 +20,9 @@ All nodes are in the **PromptGen** category of the node menu, the video nodes in
 | [PromptGen VR180 Advanced Settings](#promptgen-vr180-advanced-settings) | Optional: the stereo settings you rarely need |
 | [PromptGen Save VR180 Video](#promptgen-save-vr180-video) | Renders and saves the stereo video as `<name>_180_LR.mp4` with audio and VR180 metadata |
 | [PromptGen Save Video (High Quality)](#promptgen-save-video-high-quality) | Save Video with H.264/H.265 quality settings, 10-bit, and high quality or lossless audio |
+| [PromptGen Save VR180 Image](#promptgen-save-vr180-image) | Renders and saves the stereo picture as a `<name>_180_LR.png` / `.jpg` 3D photo |
+| [PromptGen VR180 to Flat](#promptgen-vr180-to-flat) | Turns a VR180 photo (or frames) into a flat picture of one eye, plus depth from the two eyes |
+| [PromptGen Batch VR180 Video to Flat](#promptgen-batch-vr180-video-to-flat) | Loads the next VR180 video from a folder and turns it into a flat video of one eye, plus depth |
 
 ## Installation
 
@@ -228,6 +231,65 @@ Works like the Batch Text Loader, but for images. Each run loads the next image 
 
 Supported files: `.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.gif` (first frame), `.tif` and `.tiff`, directly in the folder (not in subfolders).
 
+### PromptGen Paired Filenames
+
+Makes two file names that share one number on every run, for example `prompt_0001.txt` and `image_0001.png`. Made for batch work where each text file belongs to an image (or any other pair of files).
+
+| Input | Type | Description |
+|---|---|---|
+| `current_number` | INT | The number used on the next run. Type a number to jump to it. |
+| `auto_increment` | BOOLEAN | On (the default): the number goes up by 1 on every run. Off: the same number every run. |
+| `digits` | INT | How many digits the number is padded to: `4` gives `0001`. Default 4. |
+| `folder_a` / `folder_b` | STRING | Folder of each file: a full path such as `D:\batch\prompts`, or a folder inside ComfyUI's `output` folder such as `promptgen/prompts`. Empty means the `output` folder itself. |
+| `prefix_a` / `prefix_b` | STRING | The name before the number, for example `prompt` and `image`. Empty gives just the number. |
+| `extension_a` / `extension_b` | STRING | For example `.txt` and `.png`. The dot is optional. |
+| `queue_from` / `queue_to` | INT | The range the **Queue range** button queues, both included. |
+
+| Output | Type | Description |
+|---|---|---|
+| `number` | INT | The number for this run. |
+| `folder_a` / `folder_b` | STRING | The full folder path. |
+| `filename_a` / `filename_b` | STRING | The file name with extension, for example `image_0001.png`. |
+| `path_a` / `path_b` | STRING | Folder and file name together. |
+
+**Queue range button:** queues one run for every number from `queue_from` to `queue_to`, for example 1 to 50 queues 50 runs with numbers 1, 2, ... 50. Each run gets exactly its own number. Afterwards `current_number` shows `queue_to + 1`.
+
+The node shows the two names of its last run. It only makes names: it doesn't check that the files exist or create them.
+
+### PromptGen Load Text File
+
+Loads one text file by folder and file name. Connect `folder_a` and `filename_a` of **Paired Filenames** to it (drag the output onto the field).
+
+| Input | Type | Description |
+|---|---|---|
+| `folder` | STRING | A full path, or a folder inside ComfyUI's `output` folder. Ignored when `filename` is a full path. |
+| `filename` | STRING | For example `prompt_0001.txt`. The `.txt` may be left out. A full path also works. |
+| `if_missing` | list | **error** (the default): the run stops with the path it looked for. **empty text**: outputs an empty text instead. |
+
+| Output | Type | Description |
+|---|---|---|
+| `text` | STRING | The contents of the file. |
+| `name` | STRING | The file name without extension. |
+| `path` | STRING | The full path of the file. |
+
+### PromptGen Load Image File
+
+Loads one image by folder and file name. Connect `folder_b` and `filename_b` of **Paired Filenames** to it.
+
+| Input | Type | Description |
+|---|---|---|
+| `folder` | STRING | A full path, or a folder inside ComfyUI's `output` folder. Ignored when `filename` is a full path. |
+| `filename` | STRING | For example `image_0001.png`. The extension may be left out if it is one of the supported image types. A full path also works. |
+
+| Output | Type | Description |
+|---|---|---|
+| `image` | IMAGE | The image, the same as Load Image gives (EXIF rotation applied). |
+| `mask` | MASK | From the image's transparency, 1 where it is transparent. |
+| `name` | STRING | The file name without extension. |
+| `path` | STRING | The full path of the file. |
+
+Both loaders load the file again when it changes on disk, even if the name stays the same. A missing image always stops the run, with the path it looked for.
+
 ### PromptGen Save Settings
 
 Saves the settings of a run as a `.json` file and shows them on the node. Connect the positive and negative prompt yourself. The sampler settings, models, LoRAs and resolution are read from the running workflow, so you don't need to wire those in.
@@ -301,7 +363,7 @@ Supported files: `.mp4`, `.mov`, `.mkv`, `.webm`, `.avi` and `.m4v`, directly in
 
 ### PromptGen Depth to VR180 Stereo
 
-Turns a mono video plus a depth map into 180° side-by-side stereo, left eye on the left (VR180 LR). Connect its `stereo` output to **Save VR180 Video**. Hover over any setting in ComfyUI to see what it does.
+Turns a mono video or photo plus a depth map into 180° side-by-side stereo, left eye on the left (VR180 LR). Connect its `stereo` output to **Save VR180 Video**, or for a photo to **Save VR180 Image**. Hover over any setting in ComfyUI to see what it does.
 
 How it works: the source is treated as a normal (pinhole) camera with the field of view you set, and is placed on a 180° x 180° dome for each eye, like a window you look through, so things keep their real size in the headset. Everything outside the frame is black, and the frame keeps straight edges. For every pixel of each eye, the node walks along that eye's line of sight, from near to far, and stops at the first point where the depth map says there's a surface (the shift for a point is about IPD/2 divided by its distance). It then reads the colour from the source at that spot. Because every output pixel reads from the source, there are never holes to fill. At the edges of near objects the background stretches a little instead. Nothing is generated or inpainted.
 
@@ -318,6 +380,7 @@ The node only shows the settings you're likely to change. Everything else is on 
 | `window_distance_m` | FLOAT | How far away the picture's frame appears. 0 (the default) is infinitely far, so the frame sits behind everything. Try 2 if things cut off by the edge feel odd. |
 | `debug_view` | list | What the `debug` output shows, see [Finding artifacts](#finding-artifacts). |
 | `preview_frame` | INT | Which frame the `preview` and `debug` outputs show. |
+| `keep_original_eye` | list | **none** (the default): both eyes are made from the depth, each moved by half the IPD. **left** / **right**: that eye is the original picture, pixel for pixel, and only the other eye is made from the depth (moved by the full IPD, so the 3D is just as strong). See [Keeping the original as one eye](#keeping-the-original-as-one-eye). |
 | `images` (optional) | IMAGE | The source frames, for example from the Batch Video Loader. If not connected, the frames stored in `da3_geometry` are used. |
 | `da3_geometry` (optional) | DA3_GEOMETRY | From ComfyUI's **Run Depth Anything 3** node. The best option: the node uses the raw depth and also the sky mask (sky is set to infinitely far). |
 | `depth` (optional) | IMAGE | A depth image instead, for example from **Render Depth Anything 3**, Depth Anything V2 or Video Depth Anything. Its size may differ from the frames. |
@@ -411,6 +474,76 @@ Good settings:
 - **Highest quality that still plays everywhere:** mp4, h264, CRF 12-16, preset slow, yuv420p, AAC 320.
 - **Archive / lossless:** mkv, h264 or h265, CRF 0, yuv444p, flac.
 
+### PromptGen Save VR180 Image
+
+The photo version of Save VR180 Video. Renders the stereo picture from **Depth to VR180 Stereo** and saves it as a side-by-side image, left eye on the left. Feed the stereo node a single image (from Load Image or the Batch Image Loader) and its depth. If the clip has several frames, each one is saved as its own image.
+
+The file is named `<prefix><name>_180_LR.png`, for example `output/vr180/beach_180_LR.png`. DeoVR, Skybox and HereSphere show files with `_180_LR` in the name as 180° 3D photos. Existing files are never overwritten.
+
+| Input | Type | Description |
+|---|---|---|
+| `stereo` | VR180_STEREO | From Depth to VR180 Stereo. |
+| `filename_prefix` | STRING | Folder and/or prefix inside the `output` folder. Default `vr180/`. Without a `name` the files are numbered: `vr180/vr180_00001_180_LR.png`. |
+| `format` | list | `png` (lossless, big) or `jpg` (much smaller). Default png. |
+| `jpg_quality` | INT | Only for jpg. Default 95, which looks the same as png. Saved without colour subsampling. |
+| `add_180_LR_suffix` | BOOLEAN | Add `_180_LR` to the file name. Default on. |
+| `name` (optional) | STRING | For example the Batch Image Loader's `name`. |
+
+| Output | Type | Description |
+|---|---|---|
+| `path` | STRING | Full path of the (last) saved image. |
+
+The saved image is shown on the node.
+
+### PromptGen VR180 to Flat
+
+The opposite of Depth to VR180 Stereo: takes a VR180 picture (both eyes, side by side or over-under) and makes a normal, flat picture of one eye, as if a normal camera had stood where that lens was. It also works out the depth by comparing the two eyes, the way your own eyes do. Works on a single photo (from Load Image) or on a batch of frames. For whole video files use [Batch VR180 Video to Flat](#promptgen-batch-vr180-video-to-flat) instead, which needs far less memory.
+
+How it works: for every pixel of the flat picture, the node takes its direction (from `hfov_deg`, `yaw_deg` and `pitch_deg`) and reads the eye image in that direction. Both eyes are projected onto the same flat image plane, so they become a *rectified* stereo pair: a point shows up on the same row in both, shifted sideways by `focal length x IPD / distance`. The node finds that shift for every pixel with semi-global matching (census cost, 4 directions, sub-pixel), checks it from both eyes, fills the parts only one eye can see from the background, and turns it into distance in metres. It runs on the GPU and needs nothing extra installed.
+
+| Input | Type | Description |
+|---|---|---|
+| `images` | IMAGE | One VR180 picture, or a batch of frames. |
+| `eye` | list | `left` (default) or `right`: which eye becomes the flat picture. The depth is from this eye's point of view too. |
+| `layout` | list | How the eyes are arranged: `side by side (left \| right)` (default, files named `_180_LR` or `_LR`), `side by side (right \| left)`, or `over-under` with left or right on top (`_TB`, `_OU`). |
+| `projection` | list | `half equirectangular (VR180)` (default): what almost every VR180 file uses, each eye a square with stretched edges. `fisheye (equidistant)`: each eye a round circle, as raw dual-fisheye cameras record. |
+| `hfov_deg` | FLOAT | How wide the flat picture sees, in degrees. Default 90. 65 looks like a phone camera; beyond about 120 the sides look stretched (that's what flat pictures do). |
+| `yaw_deg`, `pitch_deg` | FLOAT | Turn the view right (+) / left (-) and up (+) / down (-). Default 0, straight ahead. |
+| `width`, `height` | INT | Output size. Default 1920 x 1080. |
+| `estimate_depth` | BOOLEAN | Work out the depth. Default on. Off is faster; the depth outputs are then black. |
+| `ipd_mm` | FLOAT | Distance between the camera's two lenses. Default 64; most VR180 cameras are 60-65 mm. If it's wrong, all distances are off by the same factor. |
+| `depth_resolution` | INT | Width the eyes are compared at. Default 960. Higher gives finer depth, but is slower and needs much more memory. |
+| `min_depth_m` | FLOAT | The nearest distance looked for. Default 0.5 m. Lower finds nearer things, but is slower and makes more mistakes. |
+| `smoothness` | FLOAT | How strongly the depth is kept smooth. Default 1. Higher = fewer specks, less detail. |
+| `temporal_smoothing` | FLOAT | Averages the depth over frames to reduce flicker. Default 0 (off). |
+| `preview_near_m`, `preview_far_m` | FLOAT | For `depth_preview`: the distances shown as white and black. Default 0.5 and 30 m. |
+| `fisheye_fov_deg` | FLOAT | Only for fisheye: the angle the circle covers edge to edge. Default 180. |
+| `chunk_size` | INT | Frames worked on at once on the GPU. Default 4. Lower it if you run out of memory. |
+
+| Output | Type | Description |
+|---|---|---|
+| `image` | IMAGE | The flat picture of the chosen eye. |
+| `other_eye` | IMAGE | The other eye with exactly the same view. Together with `image` it's a rectified stereo pair, for example for another depth or 3D tool. |
+| `depth` | IMAGE | Depth in **metres** (not 0..1), from the chosen eye, along the view direction. Infinitely far (sky) is written as 1000. Connect it to Depth to VR180 Stereo's `depth` with `depth_format` **metric depth (meters)** to make a new VR180 version with different settings. |
+| `depth_preview` | IMAGE | The depth as a grey picture you can look at and save: near = white, black = `preview_far_m` and farther, linear in 1/distance. That's the same as `disparity map, near = white` on Depth to VR180 Stereo, with the same near and far. |
+| `info` | STRING | Sizes, the matching size and range, how much of the picture passed the left/right check, and the nearest and median depth. Also shown on the node. |
+
+### PromptGen Batch VR180 Video to Flat
+
+Loads one VR180 video from a folder, like the [Batch Video Loader](#promptgen-batch-video-loader), and turns it into a flat video of one eye plus depth, a few frames at a time as they are decoded. The big stereo frames are never all in memory at once (a 5760x2880 frame would take 200 MB as a ComfyUI image); only the flat results are kept. Each run loads the next video, and **Queue all videos** queues one run for every video left in the folder.
+
+Inputs: `folder`, `index`, `auto_increment`, `when_done`, `start_frame` and `max_frames` work as in the Batch Video Loader. `keep_other_eye` (default off) fills the `other_eye` output; off saves memory and `other_eye` is a small black picture. All the other inputs are the same as on [VR180 to Flat](#promptgen-vr180-to-flat).
+
+| Output | Type | Description |
+|---|---|---|
+| `image`, `other_eye`, `depth`, `depth_preview` | IMAGE | As on VR180 to Flat, one per frame. |
+| `fps` | FLOAT | The video's frame rate. Connect it to Create Video. |
+| `audio` | AUDIO | The audio for the converted frames. Empty when the video has no sound. |
+| `name` | STRING | The file name without extension. Connect it to the save node's `filename`. |
+| `index`, `total` | INT | The index of the loaded video and how many there are. |
+
+**Memory:** ComfyUI keeps frames as float images, so every flat 1920x1080 frame takes about 25 MB for `image` plus about 8 MB for each depth output, about 41 MB in all (25 MB more with `keep_other_eye` on). A minute at 30 fps is about 74 GB of RAM. For long videos, use `max_frames` and `start_frame` to do the video in parts, or lower `width` and `height`.
+
 ---
 
 ## Making VR180 videos from mono videos
@@ -502,6 +635,53 @@ Common fixes (settings marked * are on the VR180 Advanced Settings node):
 - **The edges of the picture dent or bulge:** turn `straight_edges`* on (the default).
 - **Wobble or flicker between frames:** raise `temporal_smoothing`*, or use a video depth model.
 
+### Keeping the original as one eye
+
+By default both eyes are made from the depth: each is moved by half the IPD, so the stretching at the edges of near objects is shared between them and is as small as it can be. Set `keep_original_eye` to **left** (or **right**) to keep the original picture, pixel for pixel, as that eye and make only the other eye from the depth. The 3D is just as strong, because the other eye is moved by the full IPD.
+
+That's good when the original must stay untouched (for example a sharp, carefully graded video, or text and faces you don't want to warp), and the eye you look with most then sees the real picture. The downside is that all the stretching lands in one eye and is twice as wide there. If it bothers you, lower `strength` a bit or raise `depth_dilate_px`. With **straight_edges** on, the kept eye's frame is exactly the original frame.
+
+### VR180 photos
+
+Everything above works for a single image too. Use **Load Image** (or the Batch Image Loader for a folder) instead of the video loader, the same Depth Anything 3 nodes, and **Save VR180 Image** instead of Save VR180 Video. The example workflow [`workflows/mono_to_vr180_image.json`](workflows/mono_to_vr180_image.json) is set up for that. The `preview` output of the stereo node is also the full side-by-side picture, so you can check it before saving.
+
+---
+
+## Making flat videos from VR180 videos
+
+[VR180 to Flat](#promptgen-vr180-to-flat) and [Batch VR180 Video to Flat](#promptgen-batch-vr180-video-to-flat) go the other way: from a 180° 3D video or photo to a normal flat one of one eye, plus a depth map from comparing the two eyes. Use them to make a normal version of a VR180 video, to get depth for compositing or relighting, or to make a new VR180 version with different settings (connect `depth` to Depth to VR180 Stereo with `depth_format` **metric depth (meters)**, and set the stereo node's `hfov_deg` to the flat node's `hfov_deg`).
+
+### Steps (video)
+
+Load [`workflows/vr180_to_flat_video.json`](workflows/vr180_to_flat_video.json):
+
+```
+Batch VR180 Video to Flat ── image ─────────► Create Video ──► Save Video (HQ)  ──► output/flat/<name>.mp4
+   │  │  │                └─ depth_preview ─► Create Video ──► Save Video (HQ)  ──► output/flat_depth/<name>.mp4
+   │  │  └── fps (both), audio (flat only) ──────┘
+   │  └───── name ──────────────────────────────────────────► filename (both)
+```
+
+1. Set the loader's `folder` to your folder of VR180 videos.
+2. Check `layout` and `projection`. Most files named `_180_LR` are `side by side (left | right)` with `half equirectangular`. If the eyes look like round circles, use `fisheye`.
+3. Choose the view: `hfov_deg` (90 is wide, 65 is like a phone), `yaw_deg` and `pitch_deg`, and the output `width` and `height`. A 5760x2880 VR180 video has 16 pixels per degree; a 1920 px wide picture at 90° needs about 17 at its centre, so 1920x1080 at 90° uses all the detail there is. A bigger output just looks softer.
+4. Set `max_frames` to about 30 and queue once. Look at the flat and depth videos. The info on the node says how much of the picture passed the left/right check and the nearest and median distances: check that those look right. If they're all too near or too far, `ipd_mm` is wrong (or the eyes are swapped: try the other `layout`).
+5. Set `max_frames` back to 0 (or do the video in parts, see the memory note on the node) and click **Queue all videos**.
+
+For a photo, load [`workflows/vr180_to_flat_image.json`](workflows/vr180_to_flat_image.json): Load Image ► VR180 to Flat ► Save Image for the picture and for the depth.
+
+### Good depth from the two eyes
+
+Comparing the eyes gives real distances (no guessing like a single-picture depth model), but it needs detail to compare, and it can't see what only one eye sees.
+
+- **Plain areas** (white walls, clear sky) have nothing to match. Those get the depth of their surroundings. Sky with no texture comes out far, which is usually right.
+- **Edges of near objects:** the background next to them is seen by one eye only. It's filled from the background beside it.
+- **Speckles:** raise `smoothness` (2-4). Flicker in videos: raise `temporal_smoothing` (0.3-0.6).
+- **Missing near objects** (a hand close to the camera comes out far): lower `min_depth_m`.
+- **Finer depth:** raise `depth_resolution` (1440 or 1920). Time and memory grow fast, so also lower `chunk_size`.
+- **Everything is wrong or noisy:** the eyes may be swapped (try the other `layout`), or the video isn't from a real stereo camera with parallel lenses. Converted or AI-made VR180 videos often have both eyes shifted the same way, which this can't measure. Eyes that are a little higher or lower than each other (a badly aligned rig) also make matching worse.
+- **Better depth:** you can also run Depth Anything 3 on the flat `image` for sharper edges, and use this node's metric depth to check its scale.
+
 ---
 
 ## Example workflows
@@ -549,6 +729,47 @@ Batch Video Loader ── frames, fps, audio ──► Create Video (codec: none
 ```
 
 Replace the loader with whatever makes your frames (for example a video model and VAE Decode). Keep Create Video's `codec` on **none**.
+
+### 5. Load a numbered text file and its image together
+
+[`workflows/paired_text_and_image.json`](workflows/paired_text_and_image.json)
+
+```
+Paired Filenames ── folder_a, filename_a ──► Load Text File ── text ──► Show / Save Text
+        └────────── folder_b, filename_b ──► Load Image File ── image ──► Preview Image
+```
+
+1. On **Paired Filenames**, set `folder_a`, `prefix_a` and `extension_a` for the text files (for example `promptgen/prompts`, `prompt`, `.txt`) and the `_b` fields for the images (for example `promptgen/images`, `image`, `.png`).
+2. Set `queue_from` and `queue_to` to the numbers you want, then click **Queue range**. Each run loads `prompt_000N.txt` and `image_000N.png` with the same N.
+3. Replace Show / Save Text and Preview Image with whatever needs the text and the image.
+
+### 6. Turn a photo into a VR180 photo
+
+[`workflows/mono_to_vr180_image.json`](workflows/mono_to_vr180_image.json)
+
+```
+Load Image ──► Run Depth Anything 3 ◄── Load Depth Anything 3 (Metric-Large)
+     │                │
+     └─ image ──► Depth to VR180 Stereo ◄── da3_geometry
+                      │
+                   stereo ──► Save VR180 Image ──► output/vr180/vr180_00001_180_LR.png
+```
+
+Set `hfov_deg` on the stereo node to the photo's field of view. See [VR180 photos](#vr180-photos).
+
+### 7. Turn a folder of VR180 videos into flat videos with depth
+
+[`workflows/vr180_to_flat_video.json`](workflows/vr180_to_flat_video.json). See [Making flat videos from VR180 videos](#making-flat-videos-from-vr180-videos).
+
+### 8. Turn a VR180 photo into a flat photo with depth
+
+[`workflows/vr180_to_flat_image.json`](workflows/vr180_to_flat_image.json)
+
+```
+Load Image (a _180_LR photo) ──► VR180 to Flat ── image ─────────► Save Image (flat/flat)
+                                       ├───────── depth_preview ─► Save Image (flat/depth)
+                                       └───────── other_eye ─────► Preview Image
+```
 
 ---
 

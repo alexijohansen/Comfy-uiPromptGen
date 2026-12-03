@@ -244,7 +244,7 @@ class PromptGenVR180Settings:
 
 
 def _main_inputs() -> dict:
-    from ..core.vr180 import DEBUG_VIEWS, DEPTH_FORMATS, RESOLUTION_PRESETS
+    from ..core.vr180 import DEBUG_VIEWS, DEPTH_FORMATS, KEEP_EYE, RESOLUTION_PRESETS
 
     return {
         "depth_format": (DEPTH_FORMATS, {
@@ -274,6 +274,12 @@ def _main_inputs() -> dict:
                                                 "artifacts' in the README."}),
         "preview_frame": ("INT", {"default": 0, "min": 0, "max": 0x7FFFFFFF,
                                   "tooltip": "Which frame the 'preview' and 'debug' outputs show."}),
+        # added later: must stay last, so the widget values of saved workflows still line up
+        "keep_original_eye": (KEEP_EYE, {"default": KEEP_EYE[0],
+                                         "tooltip": "none: both eyes are shifted by half the IPD (fewest "
+                                                    "stretched edges). left / right: that eye is the original "
+                                                    "picture, untouched, and only the other eye is made from the "
+                                                    "depth (shifted by the full IPD)."}),
     }
 
 
@@ -296,16 +302,18 @@ def _info(clip, width, height, inv) -> str:
     near = 1 / float(valid.max()) if valid.numel() else float("inf")
     median = 1 / float(valid.median()) if valid.numel() else float("inf")
     vfov = math.degrees(2 * math.atan((height / 2) / f))
-    max_shift = math.degrees(math.atan(s.ipd_mm / 2000 * float(inv.max())))
-    return (f"{len(clip)} frames, SBS {2 * s.eye_size}x{s.eye_size} ({s.eye_size} per eye), {s.method}\n"
+    max_shift = math.degrees(math.atan(s.max_eye_offset_m() * float(inv.max())))
+    kept = "" if s.keep_eye.startswith("none") else f", {s.keep_eye.split()[0]} eye = original"
+    return (f"{len(clip)} frames, SBS {2 * s.eye_size}x{s.eye_size} ({s.eye_size} per eye), {s.method}{kept}\n"
             f"Source {width}x{height} shown at {s.shown_hfov_deg():.1f}° x {vfov:.1f}°\n"
             f"Sharpness: source {f * math.pi / 180:.1f} px/deg, output {s.eye_size / 180:.1f} px/deg\n"
             f"Depth: nearest {near:.2f} m, median {median:.2f} m\n"
-            f"Largest shift per eye: {max_shift:.2f}° ({max_shift * f * math.pi / 180:.0f} source px)")
+            f"Largest shift of a shifted eye: {max_shift:.2f}° ({max_shift * f * math.pi / 180:.0f} source px)")
 
 
 def build_stereo(depth_format, resolution, hfov_deg, strength, window_distance_m, debug_view, preview_frame,
-                 advanced=None, images=None, da3_geometry=None, depth=None) -> dict:
+                 advanced=None, images=None, da3_geometry=None, depth=None,
+                 keep_original_eye="none (shift both eyes)") -> dict:
     """Shared by both stereo nodes. advanced: dict of _advanced_inputs() values (missing = default)."""
     from ..core import vr180
 
@@ -331,7 +339,7 @@ def build_stereo(depth_format, resolution, hfov_deg, strength, window_distance_m
                                     iterations=a["iterations"], depth_blur_px=a["depth_blur_px"],
                                     depth_dilate_px=a["depth_dilate_px"], method=a["method"],
                                     straight_edges=a["straight_edges"], window_m=window_distance_m,
-                                    edge_feather_px=a["edge_feather_px"])
+                                    edge_feather_px=a["edge_feather_px"], keep_eye=keep_original_eye)
     settings.eye_size = vr180.eye_size_for(resolution, a["custom_eye_size"], width, settings)
     factor = vr180.da3_metric_factor(width, height, settings.source_hfov_deg(), a["da3_resolution"])
     inv = vr180.to_inverse_depth(raw.cpu(), depth_format, depth_scale=a["depth_scale"], near_m=a["near_m"],
@@ -469,3 +477,62 @@ class PromptGenSaveVR180:
         log.info("Saved VR180 video to %s", path)
         ui = _preview(path)
         return {"ui": ui, "result": (path,)}
+
+
+# ---- Save VR180 Image ------------------------------------------------------------------------
+
+class PromptGenSaveVR180Image:
+    DESCRIPTION = (
+        "Renders the VR180 stereo picture (from Depth to VR180 Stereo with one image, or every frame of a clip) "
+        "and saves it as a side-by-side image, left|right. The file name gets _180_LR so DeoVR, Skybox and "
+        "HereSphere show it as a 180° 3D photo."
+    )
+    CATEGORY = VIDEO_CATEGORY
+    RETURN_TYPES = ("STRING",)
+    RETURN_NAMES = ("path",)
+    OUTPUT_TOOLTIPS = ("Full path of the (last) saved image.",)
+    FUNCTION = "run"
+    OUTPUT_NODE = True
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "stereo": ("VR180_STEREO", {"tooltip": "From Depth to VR180 Stereo."}),
+                "filename_prefix": ("STRING", {"default": "vr180/",
+                                               "tooltip": "Folder and/or prefix inside the output folder."}),
+                "format": (["png", "jpg"], {"default": "png",
+                                            "tooltip": "png is lossless but big. jpg is much smaller and every "
+                                                       "headset player opens it."}),
+                "jpg_quality": ("INT", {"default": 95, "min": 50, "max": 100,
+                                        "tooltip": "Only for jpg. 95 looks the same as png."}),
+                "add_180_LR_suffix": ("BOOLEAN", {"default": True,
+                                                  "tooltip": "Add _180_LR to the file name, which is how DeoVR, "
+                                                             "Skybox and HereSphere know it's 180° side by side."}),
+            },
+            "optional": {"name": ("STRING", {"forceInput": True,
+                                             "tooltip": "e.g. the name from a Batch Image Loader."})},
+        }
+
+    def run(self, stereo, filename_prefix, format, jpg_quality, add_180_LR_suffix, name=None):
+        from PIL import Image
+
+        out = output_dir()
+        images, path = [], ""
+        progress = Progress(len(stereo))
+        for chunk in stereo.chunks():
+            for frame in chunk:
+                check_interrupted()
+                path = unique_file_path(filename_prefix, name, out, f".{format}",
+                                        suffix="_180_LR" if add_180_LR_suffix else "", default_prefix="vr180/vr180")
+                img = Image.fromarray(frame)
+                if format == "jpg":
+                    img.save(path, quality=jpg_quality, subsampling=0)
+                else:
+                    img.save(path, compress_level=4)
+                rel = display_path(path, out).replace("\\", "/")
+                subfolder, filename = os.path.split(rel)
+                images.append({"filename": filename, "subfolder": subfolder, "type": "output"})
+                progress.update(1)
+        log.info("Saved %d VR180 image(s), last: %s", len(images), path)
+        return {"ui": {"images": images}, "result": (path,)}

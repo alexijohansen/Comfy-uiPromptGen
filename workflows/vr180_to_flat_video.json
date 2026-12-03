@@ -1,0 +1,397 @@
+{
+ "last_node_id": 5,
+ "last_link_id": 9,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "PromptGenBatchVR180ToFlat",
+   "pos": [
+    40,
+    120
+   ],
+   "size": [
+    360,
+    620
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      1
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "other_eye",
+     "type": "IMAGE",
+     "links": [],
+     "slot_index": 1
+    },
+    {
+     "name": "depth",
+     "type": "IMAGE",
+     "links": [],
+     "slot_index": 2
+    },
+    {
+     "name": "depth_preview",
+     "type": "IMAGE",
+     "links": [
+      5
+     ],
+     "slot_index": 3
+    },
+    {
+     "name": "fps",
+     "type": "FLOAT",
+     "links": [
+      2,
+      6
+     ],
+     "slot_index": 4
+    },
+    {
+     "name": "audio",
+     "type": "AUDIO",
+     "links": [
+      9
+     ],
+     "slot_index": 5
+    },
+    {
+     "name": "name",
+     "type": "STRING",
+     "links": [
+      4,
+      8
+     ],
+     "slot_index": 6
+    },
+    {
+     "name": "index",
+     "type": "INT",
+     "links": [],
+     "slot_index": 7
+    },
+    {
+     "name": "total",
+     "type": "INT",
+     "links": [],
+     "slot_index": 8
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PromptGenBatchVR180ToFlat"
+   },
+   "widgets_values": [
+    "",
+    0,
+    true,
+    "stop",
+    0,
+    0,
+    "left",
+    "side by side (left | right)",
+    "half equirectangular (VR180)",
+    90.0,
+    0.0,
+    0.0,
+    1920,
+    1080,
+    true,
+    64.0,
+    960,
+    0.5,
+    1.0,
+    0.0,
+    0.5,
+    30.0,
+    180.0,
+    4,
+    false
+   ],
+   "title": "Batch VR180 Video to Flat (set folder)"
+  },
+  {
+   "id": 2,
+   "type": "CreateVideo",
+   "pos": [
+    460,
+    100
+   ],
+   "size": [
+    300,
+    160
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 1
+    },
+    {
+     "name": "audio",
+     "type": "AUDIO",
+     "link": 9
+    },
+    {
+     "name": "fps",
+     "type": "FLOAT",
+     "link": 2,
+     "widget": {
+      "name": "fps"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "VIDEO",
+     "type": "VIDEO",
+     "links": [
+      3
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CreateVideo"
+   },
+   "widgets_values": [
+    30.0,
+    "auto",
+    "sRGB",
+    "auto",
+    "none"
+   ],
+   "title": "Create Video (flat)"
+  },
+  {
+   "id": 3,
+   "type": "PromptGenSaveVideoHQ",
+   "pos": [
+    820,
+    100
+   ],
+   "size": [
+    340,
+    300
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "link": 3
+    },
+    {
+     "name": "filename",
+     "type": "STRING",
+     "link": 4
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PromptGenSaveVideoHQ"
+   },
+   "widgets_values": [
+    "flat/",
+    "mp4",
+    "h264 (libx264)",
+    16,
+    "slow",
+    "yuv420p",
+    "aac",
+    320
+   ],
+   "title": "Save flat video"
+  },
+  {
+   "id": 4,
+   "type": "CreateVideo",
+   "pos": [
+    460,
+    420
+   ],
+   "size": [
+    300,
+    160
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 5
+    },
+    {
+     "name": "audio",
+     "type": "AUDIO",
+     "link": null
+    },
+    {
+     "name": "fps",
+     "type": "FLOAT",
+     "link": 6,
+     "widget": {
+      "name": "fps"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "VIDEO",
+     "type": "VIDEO",
+     "links": [
+      7
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CreateVideo"
+   },
+   "widgets_values": [
+    30.0,
+    "auto",
+    "sRGB",
+    "auto",
+    "none"
+   ],
+   "title": "Create Video (depth)"
+  },
+  {
+   "id": 5,
+   "type": "PromptGenSaveVideoHQ",
+   "pos": [
+    820,
+    440
+   ],
+   "size": [
+    340,
+    300
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "link": 7
+    },
+    {
+     "name": "filename",
+     "type": "STRING",
+     "link": 8
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PromptGenSaveVideoHQ"
+   },
+   "widgets_values": [
+    "flat_depth/",
+    "mp4",
+    "h264 (libx264)",
+    16,
+    "slow",
+    "yuv420p",
+    "aac",
+    320
+   ],
+   "title": "Save depth video"
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   2,
+   0,
+   "IMAGE"
+  ],
+  [
+   2,
+   1,
+   4,
+   2,
+   2,
+   "FLOAT"
+  ],
+  [
+   3,
+   2,
+   0,
+   3,
+   0,
+   "VIDEO"
+  ],
+  [
+   4,
+   1,
+   6,
+   3,
+   1,
+   "STRING"
+  ],
+  [
+   5,
+   1,
+   3,
+   4,
+   0,
+   "IMAGE"
+  ],
+  [
+   6,
+   1,
+   4,
+   4,
+   2,
+   "FLOAT"
+  ],
+  [
+   7,
+   4,
+   0,
+   5,
+   0,
+   "VIDEO"
+  ],
+  [
+   8,
+   1,
+   6,
+   5,
+   1,
+   "STRING"
+  ],
+  [
+   9,
+   1,
+   5,
+   2,
+   1,
+   "AUDIO"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "notes": "VR180 side-by-side video in, flat video of the left eye and a depth video out. Set the loader's folder, check layout / projection and the view (hfov, yaw, pitch), run once with max_frames 30, then click 'Queue all videos'."
+ },
+ "version": 0.4
+}

@@ -21,6 +21,8 @@ def test_all_nodes_registered_with_stable_ids():
         "PromptGenLineList", "PromptGenTemplate", "PromptGenOllamaRewrite", "PromptGenShowText",
         "PromptGenCounter", "PromptGenRandomFloat", "PromptGenBatchText", "PromptGenBatchImage", "PromptGenSaveSettings",
         "PromptGenBatchVideo", "PromptGenVR180Stereo", "PromptGenVR180", "PromptGenVR180Settings", "PromptGenSaveVR180", "PromptGenSaveVideoHQ",
+        "PromptGenSaveVR180Image", "PromptGenVR180ToFlat", "PromptGenBatchVR180ToFlat",
+        "PromptGenPairedFilenames", "PromptGenLoadTextFile", "PromptGenLoadImageFile",
     }
 
 

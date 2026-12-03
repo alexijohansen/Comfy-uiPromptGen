@@ -132,3 +132,22 @@ def unique_file_path(filename_prefix: str, name: str | None, output_dir: str, ex
             n += 1
     os.makedirs(os.path.dirname(path), exist_ok=True)
     return path
+
+
+def normalize_extension(ext: str) -> str:
+    """'png', '.png' and ' .PNG ' all become '.png'/'.PNG'. Empty stays empty (no extension)."""
+    ext = str(ext).strip().strip('"')
+    if not ext:
+        return ""
+    return ext if ext.startswith(".") else "." + ext
+
+
+def numbered_filename(prefix: str, number: int, digits: int, ext: str) -> str:
+    """'<prefix>_<number padded to digits><ext>', e.g. ('image', 7, 4, 'png') -> 'image_0007.png'.
+
+    Without a prefix the name is just the number. The prefix may not contain folders (use the
+    folder input for those), so '/' and '\\' are replaced with '_'.
+    """
+    padded = str(int(number)).zfill(int(digits))
+    prefix = clean_name(re.sub(r"[\\/]+", "_", str(prefix)))
+    return f"{prefix}_{padded}{normalize_extension(ext)}" if prefix else f"{padded}{normalize_extension(ext)}"

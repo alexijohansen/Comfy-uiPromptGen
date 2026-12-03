@@ -74,6 +74,20 @@ class StereoSettings:
     window_m: float = 0.0           # distance of that frame (0 = infinitely far)
     edge_feather_px: float = 1.0    # soft edge width in source pixels
     max_steps: int = 128            # ray march steps cap
+    keep_eye: str = "none (shift both eyes)"  # or "left" / "right": that eye shows the source unshifted
+
+    def eye_offsets(self, ipd_mm: float | None = None) -> tuple[float, float]:
+        """(left, right) eye positions in metres. Keeping one eye puts it where the source camera
+        was and moves the other by the full IPD, so the 3D is just as strong."""
+        ipd = (self.ipd_mm if ipd_mm is None else ipd_mm) / 1000.0
+        if self.keep_eye.startswith("left"):
+            return 0.0, ipd
+        if self.keep_eye.startswith("right"):
+            return -ipd, 0.0
+        return -ipd / 2, ipd / 2
+
+    def max_eye_offset_m(self) -> float:
+        return max(abs(x) for x in self.eye_offsets())
 
     def source_hfov_deg(self) -> float:
         if self.focal_mm > 0 and self.sensor_width_mm > 0:
@@ -208,6 +222,7 @@ def _eye_rays(size: int, device, dtype=torch.float32):
 
 
 METHODS = ["ray march (recommended)", "fixed point (fast)"]
+KEEP_EYE = ["none (shift both eyes)", "left (original = left eye)", "right (original = right eye)"]
 DEBUG_VIEWS = ["anaglyph (red/cyan)", "left eye", "right eye", "no stereo (projection only)",
                "depth (near = white)", "shift map", "left minus right"]
 
@@ -318,12 +333,11 @@ def frame_mask(frames_shape, settings: "StereoSettings", eye_x: float, device) -
 
 def render_eyes(frames, inv_depth, settings, ipd_mm=None):
     """(left, right), each (B, eye, eye, 3)."""
-    ipd = settings.ipd_mm if ipd_mm is None else ipd_mm
     W = frames.shape[2]
     img = frames.permute(0, 3, 1, 2).contiguous()
     inv = prepare_depth(inv_depth, settings)
     eyes = []
-    for eye_x in (-ipd / 2000.0, ipd / 2000.0):  # left, right (metres)
+    for eye_x in settings.eye_offsets(ipd_mm):  # left, right (metres)
         u, gy = eye_coordinates(frames.shape, inv, settings, eye_x, frames.device)
         if settings.straight_edges:
             # sample with the edge pixels repeated, then cut out a frame with straight edges
@@ -347,7 +361,7 @@ def render_debug(frames, inv_depth, settings, view: str) -> torch.Tensor:
         if view == "depth (near = white)":
             img = (z / max(float(z.max()), 1e-6))[..., None].expand(*z.shape, 3)
         else:  # degrees each eye's picture is shifted: blue = none, red = most
-            deg = torch.rad2deg(torch.atan(settings.ipd_mm / 2000.0 * z))
+            deg = torch.rad2deg(torch.atan(settings.max_eye_offset_m() * z))
             x = (deg / max(float(deg.max()), 1e-6)).clamp(0, 1)
             img = torch.stack([x, 1 - (2 * x - 1).abs(), 1 - x], dim=-1)
         inside = (u >= 0) & (u <= frames.shape[2]) & (gy.abs() <= 1)  # black outside the source frame

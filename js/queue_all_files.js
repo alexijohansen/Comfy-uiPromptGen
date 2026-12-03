@@ -9,6 +9,7 @@ const BUTTONS = {
     [NODES.batchText]: { kind: "text", title: "Queue all files", noun: "files" },
     [NODES.batchImage]: { kind: "images", title: "Queue all images", noun: "images" },
     [NODES.batchVideo]: { kind: "videos", title: "Queue all videos", noun: "videos" },
+    [NODES.batchVR180ToFlat]: { kind: "videos", title: "Queue all videos", noun: "videos" },
 };
 
 async function countFiles(folder, kind) {
