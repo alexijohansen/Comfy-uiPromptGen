@@ -5,16 +5,17 @@ from __future__ import annotations
 import os
 
 from ..comfy import CATEGORY, output_dir
-from ..core.textfiles import IMAGE_EXTENSIONS, TEXT_EXTENSIONS, file_fingerprint, read_text_file, resolve_file
+from ..core.textfiles import (IMAGE_EXTENSIONS, TEXT_EXTENSIONS, MissingFileError, file_fingerprint, read_text_file,
+                              resolve_file)
+from .common import folder_input, load_image_tensors
 
 IF_MISSING = ["error", "empty text"]
 
 
 def _inputs() -> dict:
     return {
-        "folder": ("STRING", {"default": "",
-                              "tooltip": "A full path like D:\\batch\\prompts, or a folder inside ComfyUI's output "
-                                         "folder. Empty = the output folder. Ignored if filename is a full path."}),
+        "folder": folder_input("", "A full path like D:\\batch\\prompts, or a folder inside ComfyUI's output "
+                                   "folder. Empty = the output folder. Ignored if filename is a full path."),
         "filename": ("STRING", {"default": "",
                                 "tooltip": "File name, e.g. prompt_0001.txt (the extension may be left out), "
                                            "or a full path."}),
@@ -32,7 +33,7 @@ class LoadFileNode:
         try:
             return file_fingerprint(resolve_file(folder, filename, output_dir(), cls.EXTENSIONS))
         except (OSError, ValueError) as e:
-            return str(e)
+            return str(e)  # the error itself is the cache key, so the node re-runs once the file appears
 
     def find(self, folder, filename) -> str:
         return resolve_file(folder, filename, output_dir(), self.EXTENSIONS)
@@ -57,10 +58,10 @@ class PromptGenLoadTextFile(LoadFileNode):
     def run(self, folder, filename, if_missing="error"):
         try:
             path = self.find(folder, filename)
-        except FileNotFoundError as e:
+        except MissingFileError as e:
             if if_missing != "empty text":
                 raise
-            path = str(e).removeprefix("File not found: ")
+            path = e.path
             return {"ui": {"loaded": [f"missing: {path}"]},
                     "result": ("", os.path.splitext(os.path.basename(path))[0], path)}
         return {"ui": {"loaded": [path]},
@@ -82,12 +83,7 @@ class PromptGenLoadImageFile(LoadFileNode):
         return {"required": _inputs()}
 
     def load(self, path: str) -> tuple:
-        import torch  # ComfyUI always has torch; imported here so the rest can be tested without it
-
-        from ..core.images import load_image_arrays
-
-        rgb, mask = load_image_arrays(path)
-        return torch.from_numpy(rgb)[None, ...], torch.from_numpy(mask)[None, ...]
+        return load_image_tensors(path)
 
     def run(self, folder, filename):
         path = self.find(folder, filename)

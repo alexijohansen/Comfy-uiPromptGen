@@ -8,15 +8,14 @@ from ..comfy import CATEGORY, output_dir
 from ..core.counting import take_number
 from ..core.filenames import numbered_filename
 from ..core.textfiles import resolve_folder
-from .common import AutoIncrementNode, auto_increment_input
+from .common import INT_MAX, AutoIncrementNode, auto_increment_input, folder_input
 
-MAX_NUMBER = 0x7FFFFFFF
+MAX_NUMBER = INT_MAX
 
 
 def _folder_input(default: str, which: str) -> tuple:
-    return ("STRING", {"default": default,
-                       "tooltip": f"Folder of file {which}: a full path like D:\\batch\\prompts, or a folder inside "
-                                  "ComfyUI's output folder. Empty = the output folder itself."})
+    return folder_input(default, f"Folder of file {which}: a full path like D:\\batch\\prompts, or a folder "
+                                 "inside ComfyUI's output folder. Empty = the output folder itself.")
 
 
 class PromptGenPairedFilenames(AutoIncrementNode):
@@ -37,13 +36,13 @@ class PromptGenPairedFilenames(AutoIncrementNode):
             "required": {
                 "current_number": ("INT", {"default": 1, "min": 0, "max": MAX_NUMBER,
                                            "tooltip": "The number used on the next run."}),
-                "auto_increment": (auto_increment_input()[0],
-                                   {**auto_increment_input()[1],
-                                    "tooltip": "On: every run uses the next number. Off: the same number every run."}),
+                "auto_increment": auto_increment_input("On: every run uses the next number. Off: the same number "
+                                                       "every run."),
                 "digits": ("INT", {"default": 4, "min": 1, "max": 12,
                                    "tooltip": "Zero padding: 4 gives 0001, 0002, ..."}),
                 "folder_a": _folder_input("promptgen/prompts", "a"),
-                "prefix_a": ("STRING", {"default": "prompt", "tooltip": "Name before the number. Empty = number only."}),
+                "prefix_a": ("STRING", {"default": "prompt",
+                                     "tooltip": "Name before the number. Empty = number only."}),
                 "extension_a": ("STRING", {"default": ".txt", "tooltip": "e.g. .txt (the dot is optional)."}),
                 "folder_b": _folder_input("promptgen/images", "b"),
                 "prefix_b": ("STRING", {"default": "image", "tooltip": "Name before the number. Empty = number only."}),

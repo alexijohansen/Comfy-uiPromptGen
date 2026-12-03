@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..comfy import CATEGORY
 from ..core import ollama_client
+from .common import seed_input
 
 NO_MODELS = "(no models found - is Ollama running?)"
 DEFAULT_INSTRUCTION = (
@@ -30,8 +31,9 @@ class PromptGenOllamaRewrite:
                 "model": (models,),
                 "ollama_url": ("STRING", {"default": ollama_client.DEFAULT_URL}),
                 "temperature": ("FLOAT", {"default": 0.7, "min": 0.0, "max": 2.0, "step": 0.05}),
-                "seed": ("INT", {"default": 0, "min": 0, "max": 0xFFFFFFFFFFFFFFFF, "control_after_generate": True}),
-                "thinking": ("BOOLEAN", {"default": False, "label_on": "let model think", "label_off": "no thinking (faster)"}),
+                "seed": seed_input(),
+                "thinking": ("BOOLEAN", {"default": False, "label_on": "let model think",
+                                         "label_off": "no thinking (faster)"}),
                 "keep_model_loaded": ("BOOLEAN", {
                     "default": False, "label_on": "keep loaded (faster)", "label_off": "unload after use (frees VRAM)",
                     "tooltip": "Off: Ollama unloads the model after each rewrite, so its GPU memory is free for "

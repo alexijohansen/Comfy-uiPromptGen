@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from ..comfy import Progress, check_interrupted, log, torch_device
+from ..comfy import VIDEO_CATEGORY, Progress, check_interrupted, log, torch_device
 from ..core.video import VIDEO_EXTENSIONS, VideoStream
 from .batch import BatchFolderNode
-from .video import VIDEO_CATEGORY
+from .common import depth_summary, frame_range_inputs
 
 
 def flat_inputs() -> dict:
@@ -139,9 +139,7 @@ class FlatConverter:
         if self.stats:
             st = self.stats[0]
             matched = sum(x["matched_percent"] for x in self.stats) / len(self.stats)
-            valid = inv[inv > 0]
-            near = 1 / float(valid.max()) if valid.numel() else float("inf")
-            median = 1 / float(valid.median()) if valid.numel() else float("inf")
+            near, median = depth_summary(inv)
             lines.append(f"Depth matched at {st['matching_size'][0]}x{st['matching_size'][1]}, disparity "
                          f"{st['disparity_range'][0]}..{st['disparity_range'][1]} px, {matched:.0f}% passed the "
                          f"left/right check")
@@ -198,10 +196,7 @@ class PromptGenBatchVR180ToFlat(BatchFolderNode):
     @classmethod
     def INPUT_TYPES(cls):
         types = super().INPUT_TYPES()
-        types["required"]["start_frame"] = ("INT", {"default": 0, "min": 0, "max": 0x7FFFFFFF,
-                                                    "tooltip": "Skip this many frames at the start."})
-        types["required"]["max_frames"] = ("INT", {"default": 0, "min": 0, "max": 0x7FFFFFFF,
-                                                   "tooltip": "Convert at most this many frames. 0 = all."})
+        types["required"].update(frame_range_inputs("Convert"))
         types["required"].update(flat_inputs())
         types["required"]["keep_other_eye"] = ("BOOLEAN", {
             "default": False, "tooltip": "Fill the other_eye output too. Off saves memory (25 MB per 1920x1080 "

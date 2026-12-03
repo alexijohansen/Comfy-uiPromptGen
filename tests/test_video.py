@@ -13,7 +13,6 @@ av = pytest.importorskip("av")
 torch = pytest.importorskip("torch")
 
 from promptgen import comfy  # noqa: E402
-from promptgen.core.filenames import unique_file_path  # noqa: E402
 from promptgen.core.video import (AUDIO_CODECS, EncoderSettings, VideoWriter, inject_vr180_metadata,  # noqa: E402
                                   read_video, vr180_boxes)
 
@@ -85,16 +84,6 @@ def test_vr180_metadata_is_read_by_ffmpeg(tmp_path):
 def test_vr180_boxes_layout():
     boxes = vr180_boxes()
     assert boxes[4:8] == b"st3d" and boxes[12] == 2 and b"sv3d" in boxes and b"equi" in boxes
-
-
-def test_unique_file_path(tmp_path):
-    p1 = unique_file_path("vr180/", "clip", str(tmp_path), ".mp4", suffix="_180_LR")
-    assert p1.replace("\\", "/").endswith("vr180/clip_180_LR.mp4")
-    open(p1, "w").close()
-    assert unique_file_path("vr180/", "clip", str(tmp_path), ".mp4", suffix="_180_LR").endswith("clip_2_180_LR.mp4")
-    assert unique_file_path("vr180/", None, str(tmp_path), ".mp4", default_prefix="vr180/vr180").replace(
-        "\\", "/").endswith("vr180/vr180_00001.mp4")
-    assert unique_file_path("video/ComfyUI", None, str(tmp_path), ".mkv").endswith("ComfyUI_00001.mkv")
 
 
 def test_batch_video_loader(out):

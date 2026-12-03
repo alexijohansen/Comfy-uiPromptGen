@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from promptgen.core.filenames import clean_name, combine_name, display_path, save_text
+from promptgen.core.filenames import clean_name, combine_name, display_path, save_text, unique_file_path
 
 
 @pytest.mark.parametrize("raw, expected", [
@@ -59,3 +59,31 @@ def test_paths_cannot_leave_output_folder(tmp_path):
 def test_other_extension(tmp_path):
     path = save_text("{}", "", "settings.json", str(tmp_path), ext=".json")
     assert os.path.basename(path) == "settings.json"
+
+
+def test_unique_file_path(tmp_path):
+    p1 = unique_file_path("vr180/", "clip", str(tmp_path), ".mp4", suffix="_180_LR")
+    assert p1.replace("\\", "/").endswith("vr180/clip_180_LR.mp4")
+    open(p1, "w").close()
+    assert unique_file_path("vr180/", "clip", str(tmp_path), ".mp4", suffix="_180_LR").endswith("clip_2_180_LR.mp4")
+    assert unique_file_path("vr180/", None, str(tmp_path), ".mp4", default_prefix="vr180/vr180").replace(
+        "\\", "/").endswith("vr180/vr180_00001.mp4")
+    assert unique_file_path("video/ComfyUI", None, str(tmp_path), ".mkv").endswith("ComfyUI_00001.mkv")
+
+
+def test_folder_prefix_without_filename_saves_inside_the_folder(tmp_path):
+    # 'promptgen/' means the folder promptgen, also when no filename is connected
+    path = save_text("x", "promptgen/", None, str(tmp_path))
+    assert display_path(path, str(tmp_path)).replace("\\", "/") == "promptgen/text_00001.txt"
+    settings = save_text("{}", "promptgen/", None, str(tmp_path), ext=".json", default_prefix="promptgen/settings")
+    assert display_path(settings, str(tmp_path)).replace("\\", "/") == "promptgen/settings_00001.json"
+
+
+def test_empty_prefix_uses_default(tmp_path):
+    path = save_text("x", "", None, str(tmp_path))
+    assert display_path(path, str(tmp_path)).replace("\\", "/") == "promptgen/text_00001.txt"
+
+
+def test_empty_filename_after_cleaning_is_an_error(tmp_path):
+    with pytest.raises(ValueError):
+        save_text("x", "", "__", str(tmp_path))

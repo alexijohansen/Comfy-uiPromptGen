@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from ..comfy import CATEGORY
 from ..core.random_values import random_float
-
-SEED_MAX = 0xFFFFFFFFFFFFFFFF
+from .common import seed_input
 
 
 class PromptGenRandomFloat:
@@ -27,8 +26,7 @@ class PromptGenRandomFloat:
                 "max": ("FLOAT", {"default": 8.0, "min": -10000.0, "max": 10000.0, "step": 0.01}),
                 "step": ("FLOAT", {"default": 0.1, "min": 0.0, "max": 10000.0, "step": 0.01,
                                    "tooltip": "Round to multiples of this, counted from min. 0 = no rounding."}),
-                "seed": ("INT", {"default": 0, "min": 0, "max": SEED_MAX, "control_after_generate": True,
-                                 "tooltip": "Same seed, same number. Set to randomize for a new number every run."}),
+                "seed": seed_input("Same seed, same number. Set to randomize for a new number every run."),
             },
         }
 

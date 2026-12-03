@@ -1,4 +1,4 @@
-"""Shared auto-increment logic for the Counter and the Batch Text Loader. In memory only."""
+"""Shared auto-increment logic for the Counter, Paired Filenames and the batch loaders. In memory only."""
 
 from __future__ import annotations
 

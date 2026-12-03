@@ -24,6 +24,7 @@ class PromptGenCounter(AutoIncrementNode):
             "required": {
                 "prefix": ("STRING", {"default": "prompt"}),
                 "digits": ("INT", {"default": 4, "min": 1, "max": 12}),
+                # wider than INT_MAX on purpose: kept as it was for saved workflows
                 "current_number": ("INT", {"default": 1, "min": 0, "max": 0x7FFFFFFFFFFFFFFF}),
                 "auto_increment": auto_increment_input(),
             },

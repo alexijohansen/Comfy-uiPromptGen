@@ -12,6 +12,7 @@ except ImportError:  # running outside ComfyUI, e.g. in tests
 log = logging.getLogger("promptgen")
 
 CATEGORY = "PromptGen"
+VIDEO_CATEGORY = f"{CATEGORY}/video"
 
 
 def output_dir() -> str | None:

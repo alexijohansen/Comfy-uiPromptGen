@@ -1,4 +1,7 @@
-"""Batch Text Loader and Batch Image Loader: load the next file from a folder on every run."""
+"""Batch Text Loader and Batch Image Loader: load the next file from a folder on every run.
+
+BatchFolderNode is also the base of the video loaders in video.py and vr180_flat.py.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +11,7 @@ from ..comfy import CATEGORY, output_dir
 from ..core.counting import batch_position, shuffled_order, take_number
 from ..core.textfiles import (IMAGE_EXTENSIONS, TEXT_EXTENSIONS, folder_fingerprint, list_files,
                               read_text_file, resolve_folder)
-from .common import AutoIncrementNode, auto_increment_input
+from .common import INT_MAX, SEED_MAX, AutoIncrementNode, auto_increment_input, folder_input, load_image_tensors
 
 WHEN_DONE = ["stop", "start over"]
 
@@ -27,14 +30,11 @@ class BatchFolderNode(AutoIncrementNode):
     def INPUT_TYPES(cls):
         types = {
             "required": {
-                "folder": ("STRING", {"default": cls.DEFAULT_FOLDER,
-                                      "tooltip": "A full path like D:\\videos, or a folder inside ComfyUI's output "
-                                                 "folder. Empty = the output folder itself."}),
-                "index": ("INT", {"default": 0, "min": 0, "max": 0x7FFFFFFF,
+                "folder": folder_input(cls.DEFAULT_FOLDER),
+                "index": ("INT", {"default": 0, "min": 0, "max": INT_MAX,
                                   "tooltip": "Which file to load: 0 is the first (sorted by name)."}),
-                "auto_increment": (auto_increment_input()[0],
-                                   {**auto_increment_input()[1],
-                                    "tooltip": "On: every run loads the next file. Off: the same file every run."}),
+                "auto_increment": auto_increment_input("On: every run loads the next file. Off: the same file "
+                                                       "every run."),
                 "when_done": (WHEN_DONE, {"default": "stop",
                                           "tooltip": "After the last file: stop with a message, or start over at "
                                                      "the first file."}),
@@ -45,9 +45,9 @@ class BatchFolderNode(AutoIncrementNode):
             types["required"]["random_order"] = (
                 "BOOLEAN", {"default": False, "label_on": "on", "label_off": "off",
                             "tooltip": "On: go through the files in a shuffled order, each file once per pass."})
-            types["required"]["random_seed"] = (
-                "INT", {"default": 0, "min": 0, "max": 0xFFFFFFFFFFFFFFFF,
-                        "tooltip": "Picks the shuffled order. Same seed = same order; change it for a new order."})
+            types["required"]["random_seed"] = ("INT", {
+                "default": 0, "min": 0, "max": SEED_MAX,
+                "tooltip": "Picks the shuffled order. Same seed = same order; change it for a new order."})
         return types
 
     @classmethod
@@ -117,9 +117,4 @@ class PromptGenBatchImage(BatchFolderNode):
     RETURN_NAMES = ("image", "mask", "name", "index", "total")
 
     def load(self, path):
-        import torch  # ComfyUI always has torch; imported here so the rest can be tested without it
-
-        from ..core.images import load_image_arrays
-
-        rgb, mask = load_image_arrays(path)
-        return torch.from_numpy(rgb)[None, ...], torch.from_numpy(mask)[None, ...]
+        return load_image_tensors(path)

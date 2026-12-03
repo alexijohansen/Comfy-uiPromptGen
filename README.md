@@ -127,7 +127,7 @@ Shows the incoming text on the node, passes it on, and can save it as a `.txt` f
 | `text` | STRING | The same text, passed through. |
 
 How the file name is made:
-- **Without `filename`:** `filename_prefix` plus the next free number. `promptgen/text` saves as `output/promptgen/text_00001.txt`, then `text_00002.txt`, and so on.
+- **Without `filename`:** `filename_prefix` plus the next free number. `promptgen/text` saves as `output/promptgen/text_00001.txt`, then `text_00002.txt`, and so on. A prefix ending in `/` is a folder: `promptgen/` saves as `output/promptgen/text_00001.txt` (Save Settings: `settings_00001.json`).
 - **With `filename`:** the parts are put together in this order: the folder from `filename` (outermost), then the folder from `filename_prefix`, then the prefix's name part and the file name joined with `_`, then `.txt`. A prefix ending in `/` is a folder only.
 
   | `filename` (e.g. from the Counter) | `filename_prefix` | Saved as (inside `output/`) |

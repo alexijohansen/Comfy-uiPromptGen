@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from ..comfy import CATEGORY, log
 from ..core.templating import bag_picker, fill_template, random_pick, unfilled_tags
-from .common import NOT_SAVED, save_and_describe
+from .common import NOT_SAVED, save_and_describe, seed_input
 
 
 class AnyNumberedInputs(dict):
     """Optional-inputs dict that accepts any input name.
 
-    The Template node's inputs "1", "2", ... are added by the frontend (js/promptgen.js),
+    The Template node's inputs "1", "2", ... are added by the frontend (js/template_inputs.js),
     so they can't be declared in advance. ComfyUI only asks 'is this input known?' and
     'what type is it?', and the answer is always: yes, a STRING.
     """
@@ -61,7 +61,7 @@ class PromptGenTemplate:
         return {
             "required": {
                 "template": ("STRING", {"multiline": True, "default": "The {1} sat on the {2}"}),
-                "seed": ("INT", {"default": 0, "min": 0, "max": 0xFFFFFFFFFFFFFFFF, "control_after_generate": True}),
+                "seed": seed_input(),
                 "pick_mode": (PICK_MODES, {
                     "default": "random",
                     "tooltip": "random: any line, every run. no repeats: each line once (in random order) "

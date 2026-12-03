@@ -10,8 +10,8 @@ from .common import save_and_describe
 class PromptGenSaveSettings:
     DESCRIPTION = (
         "Saves the positive and negative prompt, the settings of every KSampler in this run (seed, steps, cfg, "
-        "sampler, scheduler, denoise), the models, the LoRAs and the image resolution to a .json file. Connect the decoded "
-        "image so it runs after the image is made and records the real size. filename / filename_prefix work "
+        "sampler, scheduler, denoise), the models, the LoRAs and the image resolution to a .json file. Connect the "
+        "decoded image so it runs after the image is made and records the real size. filename / filename_prefix work "
         "like Show / Save Text."
     )
     CATEGORY = CATEGORY
@@ -43,5 +43,6 @@ class PromptGenSaveSettings:
             negative_prompt or None,
         )
         text = settings_json(settings)
-        saved = save_and_describe(text, filename_prefix, filename, "settings", ext=".json")
+        saved = save_and_describe(text, filename_prefix, filename, "settings", ext=".json",
+                                  default_prefix="promptgen/settings")
         return {"ui": {"text": [text], "saved_file": [saved]}, "result": (text,)}

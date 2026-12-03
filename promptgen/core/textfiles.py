@@ -1,4 +1,4 @@
-"""Finding and reading the files used by the batch loaders (text and images)."""
+"""Finding and reading the files used by the loader nodes (text and images)."""
 
 from __future__ import annotations
 
@@ -7,6 +7,14 @@ import os
 TEXT_EXTENSIONS = (".txt",)
 MAX_TEXT_FILE_BYTES = 10 * 1024 * 1024  # a prompt file is a few KB; refuse e.g. a huge log by mistake
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff")
+
+
+class MissingFileError(FileNotFoundError):
+    """A file that isn't there. path is the full path that was looked for."""
+
+    def __init__(self, path: str):
+        super().__init__(f"File not found: {path}")
+        self.path = path
 
 
 def resolve_folder(folder: str, output_dir: str | None) -> str:
@@ -24,14 +32,6 @@ def list_files(folder: str, extensions: tuple[str, ...]) -> list[str]:
     names = [f for f in os.listdir(folder)
              if f.lower().endswith(extensions) and os.path.isfile(os.path.join(folder, f))]
     return sorted(names, key=str.lower)
-
-
-def list_text_files(folder: str) -> list[str]:
-    return list_files(folder, TEXT_EXTENSIONS)
-
-
-def list_image_files(folder: str) -> list[str]:
-    return list_files(folder, IMAGE_EXTENSIONS)
 
 
 def folder_fingerprint(folder: str, extensions: tuple[str, ...] = TEXT_EXTENSIONS) -> str:
@@ -57,7 +57,7 @@ def resolve_file(folder: str, filename: str, output_dir: str | None,
 
     A filename that is already a full path ignores folder. If the file is not found and filename has
     none of the extensions, each extension is tried in turn ('prompt_0001' finds 'prompt_0001.txt').
-    Raises FileNotFoundError naming the path it looked for.
+    Raises MissingFileError (a FileNotFoundError) whose .path is the path it looked for.
     """
     filename = str(filename).strip().strip('"')
     if not filename:
@@ -71,7 +71,7 @@ def resolve_file(folder: str, filename: str, output_dir: str | None,
         for ext in extensions:
             if os.path.isfile(path + ext):
                 return path + ext
-    raise FileNotFoundError(f"File not found: {path}")
+    raise MissingFileError(path)
 
 
 def file_fingerprint(path: str) -> str:

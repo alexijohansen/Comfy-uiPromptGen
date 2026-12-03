@@ -67,57 +67,21 @@ def _write(path: str, text: str) -> str:
     return path
 
 
-def save_numbered(text: str, filename_prefix: str, output_dir: str, ext: str = ".txt") -> str:
-    """Save as <output>/<prefix>_00001<ext> using the next free number. Returns the path."""
-    prefix = clean_name(filename_prefix) or "promptgen/text"
-    n = 1
-    while True:
-        path = resolve_in_output(f"{prefix}_{n:05}{ext}", output_dir)
-        if not os.path.exists(path):
-            return _write(path, text)
-        n += 1
-
-
-def save_named(text: str, filename: str, output_dir: str, ext: str = ".txt") -> str:
-    """Save as <output>/<filename><ext>. If it exists, add _2, _3, ... Returns the path."""
-    name = str(filename).strip()
-    if name.lower().endswith(ext.lower()):
-        name = name[: -len(ext)]
-    name = clean_name(name)
-    if not name:
-        raise ValueError(f"Filename '{filename}' is empty after cleaning.")
-    path = resolve_in_output(name + ext, output_dir)
-    n = 2
-    while os.path.exists(path):
-        path = resolve_in_output(f"{name}_{n}{ext}", output_dir)
-        n += 1
-    return _write(path, text)
-
-
-def save_text(text: str, filename_prefix: str, filename: str | None, output_dir: str, ext: str = ".txt") -> str:
-    """Save text the way the save nodes do: prefix + filename if a filename is given, else numbered."""
-    if filename:
-        return save_named(text, combine_name(filename_prefix, filename), output_dir, ext)
-    return save_numbered(text, filename_prefix, output_dir, ext)
-
-
-def display_path(path: str, output_dir: str) -> str:
-    """Path shown on the node: relative to the output folder when possible."""
-    try:
-        return os.path.relpath(path, output_dir)
-    except ValueError:  # e.g. different drive on Windows
-        return path
-
-
 def unique_file_path(filename_prefix: str, name: str | None, output_dir: str, ext: str, suffix: str = "",
-                     default_prefix: str = "promptgen/video") -> str:
-    """Path for a new (not yet written) file, built like the text save nodes do.
+                     default_prefix: str = "promptgen/text") -> str:
+    """Path for a new (not yet written) file inside output_dir. Every save node names its files this way.
 
-    With a name: <prefix + name><suffix><ext>, adding _2, _3, ... before the suffix if it exists.
-    Without: <prefix>_00001<suffix><ext> with the next free number. Never overwrites.
+    With a name: combine_name(prefix, name) + suffix + ext, adding _2, _3, ... before the suffix if it
+    exists. A name that already ends in ext doesn't get it twice ('notes.txt' -> 'notes.txt').
+    Without a name: <prefix>_00001<suffix><ext> with the next free number. An empty prefix uses
+    default_prefix; a prefix ending in '/' is a folder, and the file is named like default_prefix's
+    last part inside it ('vr180/' -> 'vr180/vr180_00001...').
+    Never overwrites; never leaves output_dir. Creates the folder.
     """
     if name:
         base = combine_name(filename_prefix, name)
+        if ext and base.lower().endswith(ext.lower()):
+            base = clean_name(base[: -len(ext)])
         if not base:
             raise ValueError(f"File name '{name}' is empty after cleaning.")
         path, n = resolve_in_output(f"{base}{suffix}{ext}", output_dir), 2
@@ -132,6 +96,20 @@ def unique_file_path(filename_prefix: str, name: str | None, output_dir: str, ex
             n += 1
     os.makedirs(os.path.dirname(path), exist_ok=True)
     return path
+
+
+def save_text(text: str, filename_prefix: str, filename: str | None, output_dir: str, ext: str = ".txt",
+              default_prefix: str = "promptgen/text") -> str:
+    """Save text the way the save nodes do (see unique_file_path). Returns the path."""
+    return _write(unique_file_path(filename_prefix, filename, output_dir, ext, default_prefix=default_prefix), text)
+
+
+def display_path(path: str, output_dir: str) -> str:
+    """Path shown on the node: relative to the output folder when possible."""
+    try:
+        return os.path.relpath(path, output_dir)
+    except ValueError:  # e.g. different drive on Windows
+        return path
 
 
 def normalize_extension(ext: str) -> str:

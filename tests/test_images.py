@@ -2,7 +2,7 @@ import numpy as np
 from PIL import Image
 
 from promptgen.core.images import load_image_arrays
-from promptgen.core.textfiles import list_image_files
+from promptgen.core.textfiles import IMAGE_EXTENSIONS, list_files
 
 
 def test_load_rgb_and_alpha(tmp_path):
@@ -20,6 +20,6 @@ def test_jpeg_has_empty_mask_and_listing(tmp_path):
     Image.new("RGB", (5, 4), (10, 20, 30)).save(tmp_path / "B.jpg")
     Image.new("RGB", (1, 1)).save(tmp_path / "a.webp")
     (tmp_path / "c.txt").write_text("x")
-    assert list_image_files(str(tmp_path)) == ["a.webp", "B.jpg"]
+    assert list_files(str(tmp_path), IMAGE_EXTENSIONS) == ["a.webp", "B.jpg"]
     rgb, mask = load_image_arrays(str(tmp_path / "B.jpg"))
     assert rgb.shape == (4, 5, 3) and mask.shape == (64, 64) and not mask.any()

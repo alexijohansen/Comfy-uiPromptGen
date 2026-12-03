@@ -1,16 +1,14 @@
-"""Video nodes: Batch Video Loader, VR180 Stereo, Save VR180 Video and Save Video (High Quality)."""
+"""Video nodes: Batch Video Loader, Save Video (High Quality), Depth to VR180 Stereo (new and old) with its
+Advanced Settings, Save VR180 Video and Save VR180 Image."""
 
 from __future__ import annotations
 
-import os
-
-from ..comfy import CATEGORY, Progress, check_interrupted, log, output_dir, torch_device
-from ..core.filenames import display_path, unique_file_path
+from ..comfy import VIDEO_CATEGORY, Progress, check_interrupted, log, output_dir, torch_device
+from ..core.filenames import unique_file_path
 from ..core.video import (AUDIO_CODECS, CONTAINERS, PIXEL_FORMATS, PRESETS, VIDEO_CODECS, VIDEO_EXTENSIONS,
                           EncoderSettings, VideoWriter, inject_vr180_metadata, read_video)
 from .batch import BatchFolderNode
-
-VIDEO_CATEGORY = f"{CATEGORY}/video"
+from .common import INT_MAX, depth_summary, frame_range_inputs, saved_file_entry
 
 
 # ---- Batch Video Loader ----------------------------------------------------------------------
@@ -36,10 +34,7 @@ class PromptGenBatchVideo(BatchFolderNode):
     @classmethod
     def INPUT_TYPES(cls):
         types = super().INPUT_TYPES()
-        types["required"]["start_frame"] = ("INT", {"default": 0, "min": 0, "max": 0x7FFFFFFF,
-                                                    "tooltip": "Skip this many frames at the start."})
-        types["required"]["max_frames"] = ("INT", {"default": 0, "min": 0, "max": 0x7FFFFFFF,
-                                                   "tooltip": "Load at most this many frames. 0 = all."})
+        types["required"].update(frame_range_inputs("Load"))
         return types
 
     def load(self, path, start_frame=0, max_frames=0):
@@ -102,11 +97,9 @@ def _audio_arrays(audio, frames: int, fps: float):
 
 def _preview(path: str) -> dict:
     """UI entry that makes ComfyUI show the saved video on the node."""
-    out = output_dir()
-    rel = display_path(path, out).replace("\\", "/")
-    subfolder, filename = os.path.split(rel)
-    return {"images": [{"filename": filename, "subfolder": subfolder, "type": "output"}], "animated": (True,),
-            "saved_file": [rel]}
+    entry = saved_file_entry(path)
+    rel = f"{entry['subfolder']}/{entry['filename']}" if entry["subfolder"] else entry["filename"]
+    return {"images": [entry], "animated": (True,), "saved_file": [rel]}
 
 
 # ---- Save Video (High Quality) ---------------------------------------------------------------
@@ -272,7 +265,7 @@ def _main_inputs() -> dict:
         "debug_view": (DEBUG_VIEWS, {"default": DEBUG_VIEWS[0],
                                      "tooltip": "What the 'debug' output shows, to look for problems. See 'Finding "
                                                 "artifacts' in the README."}),
-        "preview_frame": ("INT", {"default": 0, "min": 0, "max": 0x7FFFFFFF,
+        "preview_frame": ("INT", {"default": 0, "min": 0, "max": INT_MAX,
                                   "tooltip": "Which frame the 'preview' and 'debug' outputs show."}),
         # added later: must stay last, so the widget values of saved workflows still line up
         "keep_original_eye": (KEEP_EYE, {"default": KEEP_EYE[0],
@@ -298,9 +291,7 @@ def _info(clip, width, height, inv) -> str:
 
     s = clip.settings
     f = focal_px(width, s.shown_hfov_deg())
-    valid = inv[inv > 0]
-    near = 1 / float(valid.max()) if valid.numel() else float("inf")
-    median = 1 / float(valid.median()) if valid.numel() else float("inf")
+    near, median = depth_summary(inv)
     vfov = math.degrees(2 * math.atan((height / 2) / f))
     max_shift = math.degrees(math.atan(s.max_eye_offset_m() * float(inv.max())))
     kept = "" if s.keep_eye.startswith("none") else f", {s.keep_eye.split()[0]} eye = original"
@@ -530,9 +521,7 @@ class PromptGenSaveVR180Image:
                     img.save(path, quality=jpg_quality, subsampling=0)
                 else:
                     img.save(path, compress_level=4)
-                rel = display_path(path, out).replace("\\", "/")
-                subfolder, filename = os.path.split(rel)
-                images.append({"filename": filename, "subfolder": subfolder, "type": "output"})
+                images.append(saved_file_entry(path))
                 progress.update(1)
         log.info("Saved %d VR180 image(s), last: %s", len(images), path)
         return {"ui": {"images": images}, "result": (path,)}

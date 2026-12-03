@@ -40,7 +40,10 @@ def test_no_repeats_bags_are_per_tag_and_reset_when_list_changes():
     from promptgen.nodes.text import PromptGenTemplate
 
     node = PromptGenTemplate()
-    run = lambda lists, seed: node.run("{1}|{2}", seed, "no repeats", unique_id="8", **lists)[0].split("|")
+
+    def run(lists, seed):
+        return node.run("{1}|{2}", seed, "no repeats", unique_id="8", **lists)[0].split("|")
+
     first = [run({"1": "x\ny", "2": "p\nq\nr"}, s) for s in range(6)]
     assert sorted(f[0] for f in first[:2]) == ["x", "y"]
     assert sorted(f[1] for f in first[:3]) == ["p", "q", "r"]
