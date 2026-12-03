@@ -13,6 +13,7 @@ export const NODES = {
     stereo: "PromptGenVR180",
     stereoOld: "PromptGenVR180Stereo",
     saveSettings: "PromptGenSaveSettings",
+    randomFloat: "PromptGenRandomFloat",
 };
 
 export function getWidget(node, name) {

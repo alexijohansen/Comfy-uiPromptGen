@@ -11,6 +11,7 @@ All nodes are in the **PromptGen** category of the node menu, the video nodes in
 | [PromptGen Ollama Rewrite](#promptgen-ollama-rewrite) | Lets an Ollama model rewrite a prompt using your instruction |
 | [PromptGen Show / Save Text](#promptgen-show--save-text) | Shows text on the node and can save it as a `.txt` file |
 | [PromptGen Counter](#promptgen-counter) | A number that goes up with every run, plus a padded name like `prompt_0001` |
+| [PromptGen Random Float](#promptgen-random-float) | A random number between min and max, for example for the KSampler's `cfg` |
 | [PromptGen Batch Text Loader](#promptgen-batch-text-loader) | Loads the next `.txt` file from a folder on every run |
 | [PromptGen Batch Image Loader](#promptgen-batch-image-loader) | Loads the next image from a folder on every run |
 | [PromptGen Save Settings](#promptgen-save-settings) | Saves the prompts, KSampler settings, seed, model, LoRAs and resolution as a `.json` file |
@@ -160,6 +161,26 @@ Notes:
 - The count is kept in the workflow (the `current_number` field) and in memory, never in a file. After you restart ComfyUI, counting continues from the number shown in the field.
 - Queueing a batch of 5 gives 1, 2, 3, 4, 5.
 
+### PromptGen Random Float
+
+Gives a random number between `min` and `max`. Made for the KSampler's `cfg`: right-click the KSampler, convert `cfg` to an input (in newer ComfyUI versions just drag onto the `cfg` field), and connect `value` to it.
+
+| Input | Type | Description |
+|---|---|---|
+| `min` | FLOAT | The lowest value. Default 4.0. |
+| `max` | FLOAT | The highest value. Default 8.0. If `min` is bigger than `max` they are swapped. |
+| `step` | FLOAT | Round to multiples of this, counted from `min`. With 4.0 to 8.0 and step 0.5 you get one of 4.0, 4.5, ... 8.0, each equally likely. 0 means any value (rounded to 6 decimals). Default 0.1. |
+| `seed` | INT | Decides the number: the same seed with the same min, max and step always gives the same number. Leave *control after generate* on `randomize` for a new number every run, or set it to `fixed` to repeat one. |
+
+| Output | Type | Description |
+|---|---|---|
+| `value` | FLOAT | The number. |
+| `text` | STRING | The same number as text, for example for a file name or a Template input. |
+
+Notes:
+- The node shows the last number it gave.
+- **PromptGen Save Settings** records the number that was actually used, for example `"cfg": 6.5`, not a link to this node.
+
 ### PromptGen Batch Text Loader
 
 Loads one `.txt` file from a folder on each run, so you can make one image per saved prompt.
@@ -213,7 +234,7 @@ Saves the settings of a run as a `.json` file and shows them on the node. Connec
 
 What it records:
 - **Prompts:** what you type in, or connect to, `positive_prompt` and `negative_prompt`. `null` when the box is empty.
-- **Samplers:** for every **KSampler** and **KSampler Advanced**, `seed` / `noise_seed`, `steps`, `cfg`, `sampler_name`, `scheduler` and `denoise`. The advanced sampler also records `add_noise`, `start_at_step`, `end_at_step` and `return_with_leftover_noise`. The seed is the one actually used in that run, even when the KSampler's seed is set to *randomize*.
+- **Samplers:** for every **KSampler** and **KSampler Advanced**, `seed` / `noise_seed`, `steps`, `cfg`, `sampler_name`, `scheduler` and `denoise`. The advanced sampler also records `add_noise`, `start_at_step`, `end_at_step` and `return_with_leftover_noise`. The seed is the one actually used in that run, even when the KSampler's seed is set to *randomize*. Values connected from primitive nodes or from **PromptGen Random Float** are recorded as the number that was used.
 - **Model:** `model` is the name of the first model loader (Load Checkpoint, Load Diffusion Model / UNET, GGUF loaders and other nodes with a `ckpt_name`, `unet_name` or `model_name` input). `models` lists every loader with its node id and type.
 - **LoRAs:** `loras` lists every LoRA in the workflow with its name and strengths: `strength_model` and `strength_clip` for Load LoRA, `strength_model` for LoraLoaderModelOnly, and `strength` for multi-LoRA nodes such as rgthree's Power Lora Loader (only LoRAs that are switched on). It's an empty list when there are none.
 - **Resolution:** taken from the connected image if there is one, otherwise from the Empty Latent Image node.
@@ -559,6 +580,7 @@ comfyui-promptgen/
       templating.py        {1}, {2} ... filling
       filenames.py         name cleaning, prefix + filename, safe saving
       counting.py          shared auto-increment and batch stepping (in memory only)
+      random_values.py     seeded random numbers (Random Float), also recomputed by settings.py
       textfiles.py         finding files for the batch loaders, reading .txt files
       images.py            reading an image file into image + mask arrays
       video.py             reading/writing video with PyAV, encoder settings, VR180 MP4 metadata
@@ -568,6 +590,7 @@ comfyui-promptgen/
     nodes/                 thin ComfyUI node classes
       text.py              Line List, Template, Show / Save Text
       counter.py           Counter
+      random_float.py      Random Float
       batch.py             Batch Text Loader, Batch Image Loader (shared base class)
       settings.py          Save Settings
       ollama.py            Ollama Rewrite

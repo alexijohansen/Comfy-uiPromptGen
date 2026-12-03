@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from .random_values import random_float
+
 SAMPLER_KEYS = ["seed", "noise_seed", "steps", "cfg", "sampler_name", "scheduler", "denoise",
                 "add_noise", "start_at_step", "end_at_step", "return_with_leftover_noise"]
 # Any node with one of these inputs counts as a model loader
@@ -15,6 +17,18 @@ VALUE_INPUTS = ("value", "seed", "noise_seed", "int", "float", "number")
 MAX_LINK_DEPTH = 5
 
 
+def _random_float_value(prompt: dict, inputs: dict, depth: int) -> Any:
+    args = [resolve_value(prompt, inputs.get(k), depth + 1) for k in ("seed", "min", "max", "step")]
+    if any(isinstance(a, str) or a is None for a in args):  # an input we couldn't follow
+        return None
+    return random_float(*args)
+
+
+# Nodes whose output is worked out from their inputs instead of read from one of them.
+# Random Float's number depends only on seed, min, max and step, so it can be recomputed here.
+COMPUTED_NODES = {"PromptGenRandomFloat": _random_float_value}
+
+
 def _is_link(value: Any) -> bool:
     return isinstance(value, list) and len(value) == 2 and isinstance(value[0], str)
 
@@ -22,7 +36,8 @@ def _is_link(value: Any) -> bool:
 def resolve_value(prompt: dict, value: Any, depth: int = 0) -> Any:
     """Follow a link [node_id, slot] back to a plain value. Best effort.
 
-    Works for primitive/seed-style nodes (an input named value, seed, int, ... or a single input).
+    Works for primitive/seed-style nodes (an input named value, seed, int, ... or a single input)
+    and for nodes in COMPUTED_NODES (Random Float).
     Anything else is shown as '(from <type> node <id>)'.
     """
     if not _is_link(value):
@@ -32,6 +47,10 @@ def resolve_value(prompt: dict, value: Any, depth: int = 0) -> Any:
     label = f"(from {node.get('class_type', '?')} node {value[0]})"
     if depth >= MAX_LINK_DEPTH:
         return label
+    compute = COMPUTED_NODES.get(node.get("class_type"))
+    if compute is not None:
+        computed = compute(prompt, inputs, depth)
+        return label if computed is None else computed
     for key in VALUE_INPUTS:
         if key in inputs:
             return resolve_value(prompt, inputs[key], depth + 1)

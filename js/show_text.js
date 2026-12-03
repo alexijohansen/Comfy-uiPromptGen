@@ -1,5 +1,5 @@
 // Show / Save Text and Save Settings: show the text and the saved file name on the node after a run.
-// Depth to VR180 Stereo: show its info text.
+// Depth to VR180 Stereo: show its info text. Random Float: show the number it gave.
 import { app } from "../../scripts/app.js";
 import { NODES, chain, readOnlyBox, redraw } from "./common.js";
 
@@ -11,6 +11,13 @@ app.registerExtension({
         if ([NODES.stereo, NODES.stereoOld].includes(nodeData.name)) {
             chain(nodeType, "onExecuted", function (message) {
                 readOnlyBox(this, "info_text", { maxLines: 4 }).value = join(message?.text);
+                redraw(this);
+            });
+            return;
+        }
+        if (nodeData.name === NODES.randomFloat) {
+            chain(nodeType, "onExecuted", function (message) {
+                readOnlyBox(this, "last_value", { maxLines: 1 }).value = "Last value: " + join(message?.text);
                 redraw(this);
             });
             return;

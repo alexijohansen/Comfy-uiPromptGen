@@ -3,6 +3,7 @@
 from .nodes.batch import PromptGenBatchImage, PromptGenBatchText
 from .nodes.counter import PromptGenCounter
 from .nodes.ollama import PromptGenOllamaRewrite
+from .nodes.random_float import PromptGenRandomFloat
 from .nodes.settings import PromptGenSaveSettings
 from .nodes.video import (PromptGenBatchVideo, PromptGenSaveVideoHQ, PromptGenSaveVR180, PromptGenVR180,
                           PromptGenVR180Settings, PromptGenVR180Stereo)
@@ -14,6 +15,7 @@ _NODES = {
     "PromptGenOllamaRewrite": (PromptGenOllamaRewrite, "PromptGen Ollama Rewrite"),
     "PromptGenShowText": (PromptGenShowText, "PromptGen Show / Save Text"),
     "PromptGenCounter": (PromptGenCounter, "PromptGen Counter"),
+    "PromptGenRandomFloat": (PromptGenRandomFloat, "PromptGen Random Float"),
     "PromptGenBatchText": (PromptGenBatchText, "PromptGen Batch Text Loader"),
     "PromptGenBatchImage": (PromptGenBatchImage, "PromptGen Batch Image Loader"),
     "PromptGenSaveSettings": (PromptGenSaveSettings, "PromptGen Save Settings"),
