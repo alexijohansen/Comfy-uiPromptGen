@@ -1,5 +1,6 @@
 // Shared helpers for the PromptGen frontend scripts. Has no extension of its own.
 import { app } from "../../scripts/app.js";
+import { api } from "../../scripts/api.js";
 import { ComfyWidgets } from "../../scripts/widgets.js";
 
 // Node IDs, as registered in promptgen/__init__.py.
@@ -15,6 +16,8 @@ export const NODES = {
     stereo: "PromptGenVR180",
     stereoOld: "PromptGenVR180Stereo",
     saveSettings: "PromptGenSaveSettings",
+    loadSettings: "PromptGenLoadSettings",
+    getSetting: "PromptGenGetSetting",
     randomFloat: "PromptGenRandomFloat",
     pairedFilenames: "PromptGenPairedFilenames",
     loadTextFile: "PromptGenLoadTextFile",
@@ -72,4 +75,13 @@ export function notify(severity, summary, detail) {
     const toast = app.extensionManager?.toast;
     if (toast?.add) toast.add({ severity, summary, detail, life: 5000 });
     else console[severity === "error" ? "error" : "log"](`[PromptGen] ${summary}: ${detail}`);
+}
+
+// How many files of a kind (text / images / videos / settings) are in a folder, via promptgen/routes.py.
+export async function countFiles(folder, kind) {
+    const query = `folder=${encodeURIComponent(folder)}&kind=${kind}`;
+    const res = await api.fetchApi(`/promptgen/count_files?${query}`);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    return data.total;
 }

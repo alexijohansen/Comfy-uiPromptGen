@@ -6,7 +6,7 @@ from .nodes.load_file import PromptGenLoadImageFile, PromptGenLoadTextFile
 from .nodes.ollama import PromptGenOllamaRewrite
 from .nodes.paired import PromptGenPairedFilenames
 from .nodes.random_float import PromptGenRandomFloat
-from .nodes.settings import PromptGenSaveSettings
+from .nodes.settings import PromptGenGetSetting, PromptGenLoadSettings, PromptGenSaveSettings
 from .nodes.video import (PromptGenBatchVideo, PromptGenSaveVideoHQ, PromptGenSaveVR180, PromptGenSaveVR180Image,
                           PromptGenVR180, PromptGenVR180Settings, PromptGenVR180Stereo)
 from .nodes.vr180_flat import PromptGenBatchVR180ToFlat, PromptGenVR180ToFlat
@@ -22,6 +22,8 @@ _NODES = {
     "PromptGenBatchText": (PromptGenBatchText, "PromptGen Batch Text Loader"),
     "PromptGenBatchImage": (PromptGenBatchImage, "PromptGen Batch Image Loader"),
     "PromptGenSaveSettings": (PromptGenSaveSettings, "PromptGen Save Settings"),
+    "PromptGenLoadSettings": (PromptGenLoadSettings, "PromptGen Load Settings"),
+    "PromptGenGetSetting": (PromptGenGetSetting, "PromptGen Get Setting"),
     "PromptGenBatchVideo": (PromptGenBatchVideo, "PromptGen Batch Video Loader"),
     "PromptGenVR180": (PromptGenVR180, "PromptGen Depth to VR180 Stereo"),
     "PromptGenVR180Settings": (PromptGenVR180Settings, "PromptGen VR180 Advanced Settings"),

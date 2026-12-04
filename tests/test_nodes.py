@@ -24,6 +24,7 @@ def test_all_nodes_registered_with_stable_ids():
         "PromptGenVR180Settings", "PromptGenSaveVR180", "PromptGenSaveVideoHQ",
         "PromptGenSaveVR180Image", "PromptGenVR180ToFlat", "PromptGenBatchVR180ToFlat",
         "PromptGenPairedFilenames", "PromptGenLoadTextFile", "PromptGenLoadImageFile",
+        "PromptGenLoadSettings", "PromptGenGetSetting",
     }
 
 
@@ -135,6 +136,26 @@ def test_batch_image_random_order_visits_each_once(out, monkeypatch):
     again = PromptGenBatchImage()
     assert [again.run("rand", i, False, "stop", random_order=True, random_seed=42)["result"][2]
             for i in range(8)] == seen                   # same seed, same order
+
+
+def test_batch_image_queue_range_inputs(out, monkeypatch):
+    folder = out / "range"
+    folder.mkdir()
+    for i in range(5):
+        (folder / f"img_{i}.png").write_bytes(b"")
+    monkeypatch.setattr(PromptGenBatchImage, "load", lambda self, path: (None, None))
+    required = PromptGenBatchImage.INPUT_TYPES()["required"]
+    assert list(required)[-2:] == ["queue_from", "queue_to"]  # last, so old workflows keep their values
+    assert "queue_from" not in PromptGenBatchText.INPUT_TYPES()["required"]
+
+    # The button queues each index with auto_increment off: every run loads exactly that image.
+    node = PromptGenBatchImage()
+    names = [node.run("range", i, False, "stop", queue_from=1, queue_to=3)["result"][2] for i in (1, 2, 3)]
+    assert names == ["img_1", "img_2", "img_3"]
+    # queue_from / queue_to don't change the cache key
+    key = PromptGenBatchImage.IS_CHANGED(auto_increment=False, folder="range", index=2)
+    assert PromptGenBatchImage.IS_CHANGED(auto_increment=False, folder="range", index=2,
+                                          queue_from=0, queue_to=4) == key
 
 
 def test_batch_image_empty_folder_is_a_clear_error(out):

@@ -53,3 +53,15 @@ class Progress:
     def update(self, n: int = 1) -> None:
         if self._bar is not None:
             self._bar.update(n)
+
+
+def sampler_types() -> tuple:
+    """Output types for a sampler name and a scheduler that plug into a KSampler's sampler_name / scheduler.
+
+    ComfyUI's own option lists are used as the types; outside ComfyUI they are plain STRING.
+    """
+    try:
+        import comfy.samplers
+        return comfy.samplers.KSampler.SAMPLERS, comfy.samplers.KSampler.SCHEDULERS
+    except ImportError:
+        return "STRING", "STRING"

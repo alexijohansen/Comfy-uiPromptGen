@@ -140,3 +140,113 @@ def collect_settings(prompt: dict | None, image_shape: tuple | None = None,
 
 def settings_json(settings: dict) -> str:
     return json.dumps(settings, indent=2, ensure_ascii=False)
+
+
+# ---- loading a saved settings file back ------------------------------------------------------
+
+SETTINGS_EXTENSIONS = (".json",)
+
+# What Load Settings outputs, with the value used when the file doesn't have it.
+# Same defaults as ComfyUI's KSampler and Empty Latent Image (except the size).
+LOAD_DEFAULTS = {
+    "positive_prompt": "",
+    "negative_prompt": "",
+    "seed": 0,
+    "steps": 20,
+    "cfg": 8.0,
+    "sampler_name": "euler",
+    "scheduler": "normal",
+    "denoise": 1.0,
+    "width": 1024,
+    "height": 1024,
+    "model": "",
+}
+# Not worth a warning when missing: an empty negative prompt is normal.
+_QUIET_WHEN_MISSING = {"positive_prompt", "negative_prompt", "model"}
+
+
+def parse_settings(text: str) -> dict:
+    """The dict in a settings .json file. ValueError if it isn't one."""
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"Not valid JSON: {e}") from e
+    if not isinstance(data, dict):
+        raise ValueError("Not a settings file: the JSON is not an object ({...}).")
+    return data
+
+
+def get_value(data: Any, key: str, default: Any = None) -> Any:
+    """Value at a dotted key such as 'samplers.0.cfg' or 'resolution.width'; default if any part is missing.
+
+    Numbers pick list items (0 is the first, -1 the last). An empty key gives data itself.
+    """
+    key = str(key).strip()
+    if not key:
+        return data
+    value = data
+    for part in key.split("."):
+        part = part.strip()
+        if isinstance(value, dict) and part in value:
+            value = value[part]
+        elif isinstance(value, list) and part.lstrip("-").isdigit() and -len(value) <= int(part) < len(value):
+            value = value[int(part)]
+        else:
+            return default
+    return value
+
+
+def to_number(value: Any, kind: type) -> int | float | None:
+    """value as int or float, or None if it isn't a number (e.g. '(from X node 3)' or null).
+
+    Numeric text like '6.5' counts. True/False give 1/0. An int from a float is rounded.
+    """
+    if isinstance(value, bool):
+        value = int(value)
+    elif isinstance(value, str):
+        try:
+            value = float(value.strip())
+        except ValueError:
+            return None
+    if not isinstance(value, (int, float)) or value != value or value in (float("inf"), float("-inf")):
+        return None
+    return int(round(value)) if kind is int else float(value)
+
+
+def _convert(value: Any, default: Any) -> Any:
+    if isinstance(default, str):
+        return value if isinstance(value, str) and not value.startswith("(from ") else None
+    return to_number(value, type(default))
+
+
+def loaded_values(data: dict, sampler_index: int = 0) -> tuple[dict, list[str]]:
+    """(values for every key of LOAD_DEFAULTS, names of the settings that used the default).
+
+    The sampler settings come from samplers[sampler_index] (0 = the first KSampler of the saved run).
+    """
+    samplers = data.get("samplers") or []
+    if samplers and not 0 <= sampler_index < len(samplers):
+        raise ValueError(f"sampler_index {sampler_index}, but the file has {len(samplers)} sampler(s) "
+                         f"(0-{len(samplers) - 1}).")
+    sampler = samplers[sampler_index] if samplers else {}
+    resolution = data.get("resolution") or {}
+    raw = {
+        "positive_prompt": data.get("positive_prompt"),
+        "negative_prompt": data.get("negative_prompt"),
+        "model": data.get("model"),
+        "seed": sampler.get("seed", sampler.get("noise_seed")),
+        "width": resolution.get("width"),
+        "height": resolution.get("height"),
+        **{k: sampler.get(k) for k in ("steps", "cfg", "sampler_name", "scheduler", "denoise")},
+    }
+    values, defaulted = {}, []
+    for key, default in LOAD_DEFAULTS.items():
+        value = _convert(raw[key], default)
+        if value is None:
+            value = default
+            if key not in _QUIET_WHEN_MISSING:
+                defaulted.append(key)
+        values[key] = value
+    if values["seed"] < 0:
+        values["seed"], defaulted = 0, defaulted + ["seed"]
+    return values, defaulted

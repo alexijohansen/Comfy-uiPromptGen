@@ -15,6 +15,8 @@ All nodes are in the **PromptGen** category of the node menu, the video nodes in
 | [PromptGen Batch Text Loader](#promptgen-batch-text-loader) | Loads the next `.txt` file from a folder on every run |
 | [PromptGen Batch Image Loader](#promptgen-batch-image-loader) | Loads the next image from a folder on every run |
 | [PromptGen Save Settings](#promptgen-save-settings) | Saves the prompts, KSampler settings, seed, model, LoRAs and resolution as a `.json` file |
+| [PromptGen Load Settings](#promptgen-load-settings) | Loads a saved settings `.json` back: prompts, seed, steps, cfg, sampler, scheduler, size, one file or the whole folder |
+| [PromptGen Get Setting](#promptgen-get-setting) | Reads any one value from a settings `.json` by key, for example `loras.0.name` |
 | [PromptGen Batch Video Loader](#promptgen-batch-video-loader) | Loads the next video (frames, fps, audio) from a folder on every run |
 | [PromptGen Depth to VR180 Stereo](#promptgen-depth-to-vr180-stereo) | Turns a mono video plus depth into 180° side-by-side stereo |
 | [PromptGen VR180 Advanced Settings](#promptgen-vr180-advanced-settings) | Optional: the stereo settings you rarely need |
@@ -218,6 +220,7 @@ Works like the Batch Text Loader, but for images. Each run loads the next image 
 | `when_done` | list | What happens after the last image. **stop**: the run stops with a message saying all images are done. **start over**: it goes back to the first image. |
 | `random_order` | BOOLEAN | Off (the default): images in name order. On: images in a shuffled order. Every image still comes exactly once per pass through the folder, so nothing is repeated or skipped. With **start over**, each new pass gets a new order. |
 | `random_seed` | INT | Picks the shuffled order. The same seed always gives the same order; change it to get a different one. |
+| `queue_from` / `queue_to` | INT | The range of indexes the **Queue range** button queues, both included. `0` is the first image, like `index`. |
 
 | Output | Type | Description |
 |---|---|---|
@@ -228,6 +231,8 @@ Works like the Batch Text Loader, but for images. Each run loads the next image 
 | `total` | INT | How many images are in the folder. |
 
 **Queue all images button:** counts the images left in the folder, from `index` to the end, and queues exactly that many runs.
+
+**Queue range button:** queues one run for every index from `queue_from` to `queue_to`, for example 10 to 19 queues the 11th to the 20th image. Each run loads exactly its own image. With **stop**, a range past the last image is cut off at the end of the folder. Afterwards `index` shows `queue_to + 1`, so **Queue all images** carries on from there. With `random_order` on, the indexes refer to places in the shuffled order.
 
 Supported files: `.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.gif` (first frame), `.tif` and `.tiff`, directly in the folder (not in subfolders).
 
@@ -332,6 +337,59 @@ Example file:
 }
 ```
 
+
+### PromptGen Load Settings
+
+Loads a settings `.json` written by [Save Settings](#promptgen-save-settings) and gives you its values as outputs you can plug straight into CLIP Text Encode, KSampler and Empty Latent Image. Load one file, or click **Queue all settings files** to run once for every file in the folder, for example to remake a whole batch with another model or upscale it.
+
+| Input | Type | Description |
+|---|---|---|
+| `folder` | STRING | A full path such as `D:\renders\settings`, or a folder inside ComfyUI's `output` folder such as `promptgen/settings`. Default `promptgen`. Only `.json` files are used, so prompts and images in the same folder don't get in the way. |
+| `index` | INT | Which file to load. `0` is the first file. Files are sorted by name. |
+| `auto_increment` | BOOLEAN | On (the default): `index` goes up by 1 on every run, so each run loads the next file. Off: the same file every run. |
+| `when_done` | list | What happens after the last file. **stop**: the run stops with a message saying all files are done. **start over**: it goes back to the first file. |
+| `filename` (optional) | STRING | Load this one file instead of the one at `index`, for example `prompt_0003` or `prompt_0003.json`, or a full path. Empty (the default) uses `index`. You can also connect the `filename_a` of [Paired Filenames](#promptgen-paired-filenames) here. |
+| `sampler_index` (optional) | INT | If the saved run had more than one KSampler (for example a base and a refiner pass), which one to output. `0` is the first. |
+
+| Output | Type | Description |
+|---|---|---|
+| `positive_prompt` | STRING | The positive prompt. Empty text if none was saved. |
+| `negative_prompt` | STRING | The negative prompt. Empty text if none was saved. |
+| `seed` | INT | The seed that was used (`noise_seed` for KSampler Advanced). |
+| `steps` | INT | Steps. |
+| `cfg` | FLOAT | CFG. |
+| `sampler_name` | list | The sampler. Connects to a KSampler's `sampler_name`. |
+| `scheduler` | list | The scheduler. Connects to a KSampler's `scheduler`. |
+| `denoise` | FLOAT | Denoise. |
+| `width` / `height` | INT | The image size. Connect to Empty Latent Image. |
+| `model` | STRING | The name of the first model loader, for example `sdxl.safetensors`. It's text, so it can't pick the model in Load Checkpoint for you; use it to check or to put in a file name. |
+| `json` | STRING | The whole file as text, for [Get Setting](#promptgen-get-setting). |
+| `name` | STRING | The file name without `.json`, for example `prompt_0001`. Useful as the `filename` for what you save. |
+| `index` | INT | The index of the file that was loaded. |
+| `total` | INT | How many `.json` files are in the folder. |
+
+**Queue all settings files button:** counts the files left in the folder, from `index` to the end, and queues exactly that many runs.
+
+**Missing settings:** a value that isn't in the file gets KSampler's default (seed 0, 20 steps, cfg 8, euler, normal, denoise 1) or 1024 for the size, and the node lists which ones it filled in under the file name. This also happens for a value Save Settings could only record as `"(from <node> node <id>)"`.
+
+### PromptGen Get Setting
+
+Reads any one value from a settings file, for the things Load Settings has no output for. Connect Load Settings' `json` to it.
+
+| Input | Type | Description |
+|---|---|---|
+| `json` | STRING | The settings JSON, from Load Settings' `json`. |
+| `key` | STRING | Where the value is, with dots between the parts. Numbers pick an entry of a list: `0` is the first, `-1` the last. Examples: `samplers.0.cfg`, `samplers.1.denoise`, `resolution.batch_size`, `loras.0.name`, `loras.0.strength_model`, `models.0.name`. |
+| `default` | STRING | Used when the key isn't in the file. Default empty. |
+
+| Output | Type | Description |
+|---|---|---|
+| `text` | STRING | The value as text. Lists and objects come out as JSON. |
+| `int` | INT | The value as a whole number (rounded). `0` if it isn't a number. |
+| `float` | FLOAT | The value as a number. `0.0` if it isn't a number. |
+| `found` | BOOLEAN | True if the key is in the file. |
+
+The node shows the value it read after each run.
 
 ### PromptGen Batch Video Loader
 
@@ -771,6 +829,22 @@ Load Image (a _180_LR photo) ──► VR180 to Flat ── image ────�
                                        └───────── other_eye ─────► Preview Image
 ```
 
+### 9. Remake images from saved settings files
+
+[`workflows/load_settings_rerun.json`](workflows/load_settings_rerun.json)
+
+```
+Load Settings ── positive_prompt / negative_prompt ──► CLIP Text Encode (x2) ──┐
+      ├──────── seed, steps, cfg, sampler_name, scheduler, denoise ──────────► KSampler ──► VAE Decode ──► Save Image
+      ├──────── width, height ──► Empty Latent Image ─────────────────────────┘
+      └──────── json ──► Get Setting (loras.0.name)
+```
+
+1. Set `folder` on **Load Settings** to where Save Settings wrote its files. With Save Settings' default prefix that is `promptgen`, the default. Set `index` to 0.
+2. Pick your checkpoint in Load Checkpoint. The model the file was made with is on the `model` output and in the file itself; Load Settings doesn't switch models for you.
+3. Click **Queue all settings files**. One image is made for each settings file, with its own prompt, seed and sampler settings.
+4. To redo a single image, type its name in `filename` (for example `prompt_0007`) and queue once.
+
 ---
 
 ## Troubleshooting
@@ -796,7 +870,7 @@ comfyui-promptgen/
   promptgen/
     __init__.py            node registry: node IDs and display names
     comfy.py               the only module that touches ComfyUI (output folder, logging, GPU, progress bar)
-    routes.py              /promptgen/count_files, used by the "Queue all files" button
+    routes.py              /promptgen/count_files, used by the "Queue all ..." buttons
     core/                  plain Python (+ PyTorch/PyAV for video), no ComfyUI imports, fully tested
       templating.py        {1}, {2} ... filling
       filenames.py         name cleaning, prefix + filename, safe saving
@@ -806,14 +880,14 @@ comfyui-promptgen/
       images.py            reading an image file into image + mask arrays
       video.py             reading/writing video with PyAV, encoder settings, VR180 MP4 metadata
       vr180.py             mono + depth -> VR180 side by side (PyTorch, backward sampling)
-      settings.py          collects prompts, samplers, models, LoRAs and resolution for the JSON
+      settings.py          collects prompts, samplers, models, LoRAs and resolution for the JSON, reads it back
       ollama_client.py     Ollama HTTP client
     nodes/                 thin ComfyUI node classes
       text.py              Line List, Template, Show / Save Text
       counter.py           Counter
       random_float.py      Random Float
       batch.py             Batch Text Loader, Batch Image Loader (shared base class)
-      settings.py          Save Settings
+      settings.py          Save Settings, Load Settings, Get Setting
       ollama.py            Ollama Rewrite
       video.py             Batch Video Loader, Depth to VR180 Stereo (+ advanced settings, old version),
                            Save VR180 Video, Save Video (HQ)

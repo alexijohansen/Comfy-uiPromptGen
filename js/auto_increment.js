@@ -11,6 +11,7 @@ const COUNTING_WIDGET = {
     [NODES.batchImage]: "index",
     [NODES.batchVideo]: "index",
     [NODES.batchVR180ToFlat]: "index",
+    [NODES.loadSettings]: "index",
     [NODES.pairedFilenames]: "current_number",
 };
 

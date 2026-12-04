@@ -1,8 +1,7 @@
-// Batch Text / Image / Video Loader: "Queue all files" / "images" / "videos" button. Counts the files left
+// Batch Text / Image / Video Loader and Load Settings: "Queue all files" / "images" / "videos" button. Counts the files left
 // in the folder (from index to the end) and queues that many runs.
 import { app } from "../../scripts/app.js";
-import { api } from "../../scripts/api.js";
-import { NODES, chain, getWidget, notify } from "./common.js";
+import { NODES, chain, countFiles, getWidget, notify } from "./common.js";
 
 // node ID -> what the button counts (matches KINDS in promptgen/routes.py)
 const BUTTONS = {
@@ -10,15 +9,8 @@ const BUTTONS = {
     [NODES.batchImage]: { kind: "images", title: "Queue all images", noun: "images" },
     [NODES.batchVideo]: { kind: "videos", title: "Queue all videos", noun: "videos" },
     [NODES.batchVR180ToFlat]: { kind: "videos", title: "Queue all videos", noun: "videos" },
+    [NODES.loadSettings]: { kind: "settings", title: "Queue all settings files", noun: "files" },
 };
-
-async function countFiles(folder, kind) {
-    const query = `folder=${encodeURIComponent(folder)}&kind=${kind}`;
-    const res = await api.fetchApi(`/promptgen/count_files?${query}`);
-    const data = await res.json();
-    if (data.error) throw new Error(data.error);
-    return data.total;
-}
 
 async function queueAll(node, { kind, title, noun }) {
     if (getWidget(node, "auto_increment")?.value === false) {
