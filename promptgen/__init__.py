@@ -2,6 +2,7 @@
 
 from .nodes.batch import PromptGenBatchImage, PromptGenBatchText
 from .nodes.counter import PromptGenCounter
+from .nodes.crop_composite import PromptGenCompositeFrames, PromptGenCompositeSaveVideo, PromptGenCropForVideo
 from .nodes.load_file import PromptGenLoadImageFile, PromptGenLoadTextFile
 from .nodes.ollama import PromptGenOllamaRewrite
 from .nodes.paired import PromptGenPairedFilenames
@@ -36,6 +37,9 @@ _NODES = {
     "PromptGenPairedFilenames": (PromptGenPairedFilenames, "PromptGen Paired Filenames"),
     "PromptGenLoadTextFile": (PromptGenLoadTextFile, "PromptGen Load Text File"),
     "PromptGenLoadImageFile": (PromptGenLoadImageFile, "PromptGen Load Image File"),
+    "PromptGenCropForVideo": (PromptGenCropForVideo, "PromptGen Crop for Video"),
+    "PromptGenCompositeFrames": (PromptGenCompositeFrames, "PromptGen Composite Video Frames"),
+    "PromptGenCompositeSaveVideo": (PromptGenCompositeSaveVideo, "PromptGen Composite & Save Video"),
 }
 
 NODE_CLASS_MAPPINGS = {node_id: cls for node_id, (cls, _) in _NODES.items()}

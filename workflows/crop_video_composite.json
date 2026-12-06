@@ -1,0 +1,339 @@
+{
+ "last_node_id": 6,
+ "last_link_id": 6,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "LoadImage",
+   "pos": [
+    40,
+    120
+   ],
+   "size": [
+    320,
+    360
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      1
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "MASK",
+     "type": "MASK",
+     "links": [
+      2
+     ],
+     "slot_index": 1
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "widgets_values": [
+    "example.png",
+    "image"
+   ],
+   "title": "Load Image (big picture, paint a mask)"
+  },
+  {
+   "id": 2,
+   "type": "PromptGenCropForVideo",
+   "pos": [
+    400,
+    120
+   ],
+   "size": [
+    340,
+    300
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 1
+    },
+    {
+     "name": "mask",
+     "type": "MASK",
+     "link": 2
+    }
+   ],
+   "outputs": [
+    {
+     "name": "crop",
+     "type": "IMAGE",
+     "links": [
+      3,
+      4
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "crop_info",
+     "type": "PROMPTGEN_CROP",
+     "links": [
+      5
+     ],
+     "slot_index": 1
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "links": [],
+     "slot_index": 2
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "links": [],
+     "slot_index": 3
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 4
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PromptGenCropForVideo"
+   },
+   "widgets_values": [
+    0,
+    0,
+    1344,
+    768,
+    1344,
+    32,
+    "free",
+    64
+   ]
+  },
+  {
+   "id": 3,
+   "type": "PreviewImage",
+   "pos": [
+    780,
+    460
+   ],
+   "size": [
+    320,
+    280
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 3
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "The crop H3 gets"
+  },
+  {
+   "id": 4,
+   "type": "RepeatImageBatch",
+   "pos": [
+    780,
+    120
+   ],
+   "size": [
+    320,
+    90
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 4
+    }
+   ],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      6
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "RepeatImageBatch"
+   },
+   "widgets_values": [
+    48
+   ],
+   "title": "Stand-in for MiniMax H3: replace me",
+   "color": "#432",
+   "bgcolor": "#653"
+  },
+  {
+   "id": 5,
+   "type": "PromptGenCompositeSaveVideo",
+   "pos": [
+    1140,
+    120
+   ],
+   "size": [
+    360,
+    480
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "crop_info",
+     "type": "PROMPTGEN_CROP",
+     "link": 5
+    },
+    {
+     "name": "frames",
+     "type": "IMAGE",
+     "link": 6
+    },
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "link": null
+    },
+    {
+     "name": "audio",
+     "type": "AUDIO",
+     "link": null
+    },
+    {
+     "name": "filename",
+     "type": "STRING",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PromptGenCompositeSaveVideo"
+   },
+   "widgets_values": [
+    48,
+    "per frame (smoothed)",
+    24.0,
+    0,
+    "video/H3_composite",
+    "mp4",
+    "h264 (libx264)",
+    16,
+    "slow",
+    "yuv420p",
+    "aac",
+    320
+   ]
+  },
+  {
+   "id": 6,
+   "type": "Note",
+   "pos": [
+    40,
+    540
+   ],
+   "size": [
+    700,
+    380
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "properties": {},
+   "widgets_values": [
+    "Crop part of a big picture, make a video of the crop, paste every frame back into the picture, save.\n\n1. Load Image: your big picture. Right-click it > Open in MaskEditor and paint over the part to animate (padding adds a margin). Without a mask, Crop for Video uses x, y, width and height.\n\n2. Replace the orange 'stand-in' node with MiniMax H3:\n  - Local H3 template: crop > the image / first_frame input; Crop for Video's width and height > the template's width and height. Take the template's VIDEO (Create Video, codec 'none') into Composite & Save Video's 'video' input instead of its own Save Video. Fps and sound come with it.\n  - H3 API node: set Crop for Video's aspect_ratio to the same preset as the API node's aspect_ratio, crop > first_frame, its VIDEO > 'video'.\n\n3. Composite & Save Video scales the frames back to the crop, fades them in over 'feather' pixels, matches colour at the edge, then encodes a few frames at a time. Use output_long_side if the picture is too big to play (e.g. 3840).\n\nWant the frames instead of a file? Use Composite Video Frames (outputs whole pictures; needs lots of memory for big pictures and long clips)."
+   ],
+   "title": "How to use"
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   2,
+   0,
+   "IMAGE"
+  ],
+  [
+   2,
+   1,
+   1,
+   2,
+   1,
+   "MASK"
+  ],
+  [
+   3,
+   2,
+   0,
+   3,
+   0,
+   "IMAGE"
+  ],
+  [
+   4,
+   2,
+   0,
+   4,
+   0,
+   "IMAGE"
+  ],
+  [
+   5,
+   2,
+   1,
+   5,
+   0,
+   "PROMPTGEN_CROP"
+  ],
+  [
+   6,
+   4,
+   0,
+   5,
+   1,
+   "IMAGE"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "notes": "Crop a big picture for MiniMax H3 and composite the video frames back before encoding. Replace the stand-in node with H3 (see the How to use note)."
+ },
+ "version": 0.4
+}

@@ -7,13 +7,27 @@ from __future__ import annotations
 
 import os
 
-from ..comfy import CATEGORY, output_dir
+from ..comfy import CATEGORY, log, output_dir
 from ..core.counting import batch_position, shuffled_order, take_number
-from ..core.textfiles import (IMAGE_EXTENSIONS, TEXT_EXTENSIONS, folder_fingerprint, list_files,
-                              read_text_file, resolve_folder)
+from ..core.textfiles import (IMAGE_EXTENSIONS, TEXT_EXTENSIONS, explain_error, folder_fingerprint,
+                              folder_unreachable_message, list_files, read_text_file, resolve_folder)
 from .common import INT_MAX, SEED_MAX, AutoIncrementNode, auto_increment_input, folder_input, load_image_tensors
 
 WHEN_DONE = ["stop", "start over"]
+
+# A run skips at most this many unreadable files in a row before it gives up (a dead drive fails every file).
+MAX_SKIPPED = 25
+
+
+class NoLoadableFileError(RuntimeError):
+    """Every file a batch loader tried in one run failed to load."""
+
+
+def is_fatal(e: BaseException) -> bool:
+    """Errors that must stop the run instead of skipping to the next file: Cancel and out of memory."""
+    if isinstance(e, MemoryError):
+        return True
+    return type(e).__name__ in ("InterruptProcessingException", "OutOfMemoryError")
 
 
 class BatchFolderNode(AutoIncrementNode):
@@ -79,22 +93,57 @@ class BatchFolderNode(AutoIncrementNode):
         if total == 0:
             raise FileNotFoundError(f"No {'/'.join(self.EXTENSIONS)} files in {path}")
 
-        index = take_number((self.KIND, unique_id), index, auto_increment)
-        try:
-            position, next_index = batch_position(index, total, when_done)
-        except RuntimeError as e:
-            raise RuntimeError(f"{e} Folder: {path}") from e
+        widget_index = index
+        index = take_number((self.KIND, unique_id), widget_index, auto_increment)
+        skipped: list[str] = []
+        while True:
+            try:
+                position, next_index = batch_position(index, total, when_done)
+            except RuntimeError as e:
+                if skipped:
+                    raise NoLoadableFileError(self._gave_up(path, skipped, "there are no more files after them "
+                                                            "(when_done is 'stop')")) from e
+                raise RuntimeError(f"{e} Folder: {path}") from e
+            if random_order:
+                # Walk the folder in a shuffled order (a new one each pass); index still counts 0, 1, 2 ...
+                position = shuffled_order(total, random_seed, cycle=index // total)[position]
+            fname = files[position]
+            file_path = os.path.join(path, fname)
+            try:
+                outputs = self.load(file_path, **options)
+                break
+            except Exception as e:  # noqa: BLE001 - any broken file is skipped, see is_fatal for the exceptions
+                if is_fatal(e):
+                    raise
+                reason = explain_error(e)
+                log.error("[PromptGen] %s could not load %s: %s. Skipping to the next file.",
+                          self.__class__.__name__, file_path, reason)
+                skipped.append(f"{fname}: {reason}")
+            if not os.path.isdir(path):
+                log.error("[PromptGen] %s", folder_unreachable_message(path))
+                raise NoLoadableFileError(self._gave_up(path, skipped, folder_unreachable_message(path)))
+            if len(skipped) >= min(total, MAX_SKIPPED):
+                hint = ("every file in the folder failed" if len(skipped) >= total else
+                        f"{len(skipped)} files in a row failed, so the drive may be failing or disconnected")
+                raise NoLoadableFileError(self._gave_up(path, skipped, hint))
+            # Move on to the next file. With auto_increment the counter moves too, so the next run doesn't
+            # load the same file again.
+            index = take_number((self.KIND, unique_id), widget_index, True) if auto_increment else index + 1
 
-        if random_order:
-            # Walk the folder in a shuffled order (a new one each pass); index still counts 0, 1, 2 ...
-            position = shuffled_order(total, random_seed, cycle=index // total)[position]
-        fname = files[position]
-        outputs = self.load(os.path.join(path, fname), **options)
+        loaded = [f"{index % total + 1}/{total}: {fname}"]
+        if skipped:
+            loaded.append(f"Skipped {len(skipped)} unreadable file(s): " + "; ".join(skipped))
         return {
-            "ui": {"next_number": [next_index if auto_increment else index],
-                   "loaded": [f"{index % total + 1}/{total}: {fname}"]},
+            "ui": {"next_number": [next_index if auto_increment else widget_index],
+                   "loaded": loaded},
             "result": (*outputs, os.path.splitext(fname)[0], index % total, total),
         }
+
+    def _gave_up(self, path: str, skipped: list[str], why: str) -> str:
+        message = (f"{self.__class__.__name__}: could not load any file in {path}; {why}. "
+                   f"Tried: " + "; ".join(skipped))
+        log.error("[PromptGen] %s", message)
+        return message
 
 
 class PromptGenBatchText(BatchFolderNode):

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import numpy as np
 from PIL import Image, ImageOps
 
@@ -13,6 +15,8 @@ def load_image_arrays(path: str) -> tuple[np.ndarray, np.ndarray]:
     (ComfyUI's convention). Without an alpha channel the mask is a small 64 x 64 block of zeros,
     like ComfyUI's Load Image, instead of a full-size one.
     """
+    if os.path.getsize(path) == 0:
+        raise ValueError(f"{path} is empty (0 bytes).")
     with Image.open(path) as img:
         img = ImageOps.exif_transpose(img)
         if img.mode == "I":

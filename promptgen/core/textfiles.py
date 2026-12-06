@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 
 TEXT_EXTENSIONS = (".txt",)
@@ -25,13 +26,55 @@ def resolve_folder(folder: str, output_dir: str | None) -> str:
     return os.path.abspath(folder)
 
 
+# Names that are never real files to load: macOS resource forks ("._photo.png") and Office lock files.
+JUNK_PREFIXES = ("._", "~$")
+
+# OS errors that usually mean the disk or its connection is the problem, not the file's contents.
+_DRIVE_ERRNOS = {errno.EINVAL, errno.EIO, errno.ENXIO, errno.ENODEV, errno.ETIMEDOUT,
+                 getattr(errno, "ESTALE", errno.EIO)}
+
+
+def folder_unreachable_message(folder: str) -> str:
+    return (f"Folder not found or not reachable: {folder}. If it is on an external, network or cloud drive, "
+            f"check that the drive is connected and working.")
+
+
 def list_files(folder: str, extensions: tuple[str, ...]) -> list[str]:
-    """Names of the files directly in folder with one of the extensions, sorted by name (case-insensitive)."""
+    """Names of the files directly in folder with one of the extensions, sorted by name (case-insensitive).
+
+    Junk such as macOS "._name.png" files and sub-folders named like files are left out. A folder that is
+    missing or can't be read (e.g. a disconnected or failing drive) raises FileNotFoundError with a clear message.
+    """
     if not os.path.isdir(folder):
-        raise FileNotFoundError(f"Folder not found: {folder}")
-    names = [f for f in os.listdir(folder)
-             if f.lower().endswith(extensions) and os.path.isfile(os.path.join(folder, f))]
+        raise FileNotFoundError(folder_unreachable_message(folder))
+    try:
+        entries = os.listdir(folder)
+    except OSError as e:
+        raise FileNotFoundError(f"{folder_unreachable_message(folder)} ({explain_error(e)})") from e
+    names = [f for f in entries
+             if f.lower().endswith(extensions) and not f.startswith(JUNK_PREFIXES)
+             and _is_file(os.path.join(folder, f))]
     return sorted(names, key=str.lower)
+
+
+def _is_file(path: str) -> bool:
+    try:
+        return os.path.isfile(path)
+    except (OSError, ValueError):  # ValueError: e.g. an embedded null character
+        return False
+
+
+def explain_error(e: BaseException) -> str:
+    """One readable line saying why a file could not be loaded."""
+    if isinstance(e, OSError) and e.errno is not None:
+        reason = e.strerror or str(e)
+        text = f"{reason} (errno {e.errno})"
+        if e.errno in _DRIVE_ERRNOS:
+            text += (". The drive may be failing or disconnected, or the file may be a cloud-only placeholder "
+                     "(OneDrive / Dropbox) that isn't downloaded, or locked by another program")
+        return text
+    message = str(e).strip() or "no details"
+    return f"{type(e).__name__}: {message}"
 
 
 def folder_fingerprint(folder: str, extensions: tuple[str, ...] = TEXT_EXTENSIONS) -> str:

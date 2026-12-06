@@ -161,7 +161,7 @@ def _defaults(cls):
 
 @pytest.fixture
 def out(tmp_path, monkeypatch):
-    for module in ("promptgen.nodes.batch", "promptgen.nodes.video"):
+    for module in ("promptgen.nodes.batch", "promptgen.nodes.common", "promptgen.nodes.video"):
         monkeypatch.setattr(f"{module}.output_dir", lambda: str(tmp_path))
     monkeypatch.setattr(comfy, "output_dir", lambda: str(tmp_path))
     monkeypatch.setattr("promptgen.nodes.vr180_flat.torch_device", lambda: torch.device("cpu"))

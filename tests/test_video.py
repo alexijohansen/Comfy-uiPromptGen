@@ -33,7 +33,7 @@ def _write(path, frames=24, size=(64, 32), fps=24, audio=True, settings=None):
 
 @pytest.fixture
 def out(tmp_path, monkeypatch):
-    for module in ("promptgen.nodes.batch", "promptgen.nodes.video"):
+    for module in ("promptgen.nodes.batch", "promptgen.nodes.common", "promptgen.nodes.video"):
         monkeypatch.setattr(f"{module}.output_dir", lambda: str(tmp_path))
     monkeypatch.setattr(comfy, "output_dir", lambda: str(tmp_path))
     return tmp_path

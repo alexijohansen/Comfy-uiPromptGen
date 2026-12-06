@@ -131,8 +131,13 @@ def test_load_settings_bad_file_names_the_path(out):
     folder = out / "bad"
     folder.mkdir()
     (folder / "x.json").write_text("{not json", encoding="utf-8")
-    with pytest.raises(ValueError, match="x.json"):
+    from promptgen.nodes.batch import NoLoadableFileError
+    with pytest.raises(NoLoadableFileError, match="x.json.*Not valid JSON"):
         PromptGenLoadSettings().run("bad", 0, True, "stop", unique_id="b")
+    # With a good file after it, the bad one is skipped instead.
+    _write(folder, "y.json", {"positive_prompt": "ok"})
+    o = _outputs(PromptGenLoadSettings().run("bad", 0, True, "stop", unique_id="c"))
+    assert (o["positive_prompt"], o["name"], o["index"]) == ("ok", "y", 1)
 
 
 def test_load_settings_outputs_are_typed():

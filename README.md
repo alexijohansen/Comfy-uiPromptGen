@@ -604,6 +604,38 @@ Inputs: `folder`, `index`, `auto_increment`, `when_done`, `start_frame` and `max
 
 ---
 
+### PromptGen Crop for Video
+
+Crops part of a big picture for a video model (for example MiniMax H3) and remembers where the crop came from, so [Composite & Save Video](#promptgen-composite--save-video) can paste the generated frames back. Paint a mask on the picture (Load Image > Open in MaskEditor) or set `x`, `y`, `width` and `height`; a painted mask wins.
+
+The box is widened a little around its centre (or narrowed where it hits the picture's edge) so its shape exactly matches the output size. MiniMax H3 stretches its first frame to the video's size, so a crop with another shape would come back distorted.
+
+| Input | Description |
+|---|---|
+| `image` | The whole picture. |
+| `x`, `y`, `width`, `height` | The crop in the picture's pixels. `width`/`height` 0 = to the edge. |
+| `long_side` | Long side of the video the model makes (default 1344). 0 = the crop's own size. |
+| `multiple` | Width and height are rounded to this. MiniMax H3 needs 32. |
+| `aspect_ratio` | `free` keeps the crop's shape. Pick a preset when the model only takes presets (the H3 API node), and set the same one there. |
+| `mask`, `padding` | Optional: crop to the box around the painted mask, plus `padding` pixels. |
+
+| Output | Type | Description |
+|---|---|---|
+| `crop` | IMAGE | The crop scaled to `width` x `height`. Use it as the video's first frame. |
+| `crop_info` | PROMPTGEN_CROP | Where the crop was, and the original picture. Connect to a composite node. |
+| `width`, `height` | INT | Connect to the video model's width and height. |
+| `info` | STRING | The crop box and sizes. |
+
+### PromptGen Composite & Save Video
+
+Pastes the frames of a video made from a Crop for Video crop back into the whole picture and saves it, a few frames at a time, so even a 6000x4000 picture needs little memory. The frames are scaled back to the crop's size (any model size works, but a different shape gets stretched and the node warns), faded in over `feather` pixels (sides on the picture's own edge are not faded), and their colour is matched to the picture in a band along the edge. The rest of every frame is the untouched picture.
+
+Inputs: `crop_info`; the frames as `frames` (IMAGE) or `video` (VIDEO, for example from MiniMax H3's Create Video or the API node: its fps and sound are used too); `feather` (default 48); `color_match` (`per frame (smoothed)` follows brightness drift over time, `first frame only` applies one fixed correction, `off`); `fps` (24 for H3); `output_long_side` (0 = the picture's size; set e.g. 3840 if the picture is too big to play, NVIDIA H.264 stops at 4096); `filename_prefix`, optional `audio` and `filename`, and the same quality settings as [Save Video (High Quality)](#promptgen-save-video-high-quality).
+
+### PromptGen Composite Video Frames
+
+The same compositing as Composite & Save Video, but outputs the whole pictures as frames instead of saving them, for when something else comes after. Every frame is a full-size float image (a 6000x4000 picture takes 290 MB per frame), so for big pictures and long clips use Composite & Save Video.
+
 ## Making VR180 videos from mono videos
 
 The VR180 nodes turn ordinary (mono) videos into 180° 3D side-by-side videos for VR headsets. They need a depth map for every frame. Use ComfyUI's built-in **Depth Anything 3** nodes for that (recommended), or another depth node.
@@ -844,6 +876,20 @@ Load Settings ── positive_prompt / negative_prompt ──► CLIP Text Encod
 2. Pick your checkpoint in Load Checkpoint. The model the file was made with is on the `model` output and in the file itself; Load Settings doesn't switch models for you.
 3. Click **Queue all settings files**. One image is made for each settings file, with its own prompt, seed and sampler settings.
 4. To redo a single image, type its name in `filename` (for example `prompt_0007`) and queue once.
+
+### 10. Make a video of part of a big picture and paste it back
+
+[`workflows/crop_video_composite.json`](workflows/crop_video_composite.json)
+
+```
+Load Image (+ mask) ──► Crop for Video ── crop ─────► MiniMax H3 (stand-in in the example) ──┐
+                              │  └──── width, height ──► H3 width / height                    │
+                              └──── crop_info ──────────► Composite & Save Video ◄── frames / video
+```
+
+1. Load your picture and paint over the part to animate in the mask editor, or set the box on Crop for Video.
+2. Replace the orange stand-in node with MiniMax H3. Local template: crop to its image input, width and height to its size, and its VIDEO (Create Video, codec `none`) to Composite & Save Video's `video` instead of the template's Save Video. API node: set Crop for Video's `aspect_ratio` to the API node's preset, crop to `first_frame`, its VIDEO to `video`.
+3. Queue. The frames are pasted back before encoding, so the video is compressed only once.
 
 ---
 
