@@ -633,14 +633,13 @@ The frames are scaled back to the crop's size (any model size works; a crop with
 | `crop_info` | From Crop for Video. |
 | `feather` | Width of the soft edge in pixels (default 48). |
 | `color_match` | `per frame (smoothed)` follows brightness and colour drift over time, `first frame only` applies one fixed correction, `off`. |
-| `output_long_side` | Scale the frames down so their long side is at most this. 0 = the picture's size. |
 
 | Output | Type | Description |
 |---|---|---|
 | `frames` | IMAGE | The whole picture with the video pasted in, one per frame. Connect to Create Video. |
 | `info` | STRING | What was done. |
 
-**Memory:** every output frame is a whole picture as a float image: a 6000x4000 picture takes 290 MB per frame, so 124 frames (5 s of H3) take 36 GB. Set `output_long_side` (for example 3840, which also keeps the video playable: NVIDIA H.264 and many players stop at 4096) to bring that down.
+The output frames are exactly the size of the uncropped picture. They are full-size float images, so memory grows with picture size and frame count (a 1440x1440 picture takes about 25 MB per frame).
 
 ### PromptGen Trapezium Warp (fake perspective)
 

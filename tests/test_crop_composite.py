@@ -7,7 +7,7 @@ torch = pytest.importorskip("torch")
 
 from promptgen.core.crop_composite import Compositor, CropBox, box_from_mask, clamp_box, feather_mask  # noqa: E402
 from promptgen.core.crop_composite import resize  # noqa: E402
-from promptgen.nodes.crop_composite import PromptGenCompositeFrames, PromptGenCropForVideo, output_size  # noqa: E402
+from promptgen.nodes.crop_composite import PromptGenCompositeFrames, PromptGenCropForVideo  # noqa: E402
 
 
 def _picture(w=400, h=300):
@@ -98,18 +98,11 @@ def test_composite_frames_node():
     pic = _picture()
     crop, info, w, h, _ = _crop(pic)
     frames = resize(crop, 128, 64).repeat(5, 1, 1, 1)  # the video model made another size
-    out, text = PromptGenCompositeFrames().run(frames, info, 16, "first frame only", 0)["result"]
+    out, text = PromptGenCompositeFrames().run(frames, info, 16, "first frame only")["result"]
     assert out.shape == (5, 300, 400, 3)
     # the crop pasted back onto itself leaves the picture (nearly) unchanged
     assert (out - pic).abs().max() < 0.05
     assert "Pasted 5 frames" in text
-
-
-def test_composite_frames_node_scales_output():
-    pic = _picture(402, 302)
-    crop, info, _, _, _ = _crop(pic)
-    out, text = PromptGenCompositeFrames().run(crop.repeat(3, 1, 1, 1), info, 16, "off", 200)["result"]
-    assert out.shape == (3, 150, 200, 3) and "Output 200x150" in text
 
 
 def test_composite_frames_output_feeds_video_writer(tmp_path):
@@ -119,7 +112,7 @@ def test_composite_frames_output_feeds_video_writer(tmp_path):
 
     pic = _picture(402, 302)
     crop, info, _, _, _ = _crop(pic)
-    out, _ = PromptGenCompositeFrames().run(crop.repeat(6, 1, 1, 1), info, 16, "per frame (smoothed)", 0)["result"]
+    out, _ = PromptGenCompositeFrames().run(crop.repeat(6, 1, 1, 1), info, 16, "per frame (smoothed)")["result"]
     path = str(tmp_path / "out.mp4")
     with VideoWriter(path, out.shape[2], out.shape[1], 24, EncoderSettings(preset="ultrafast", crf=10)) as w:
         w.write_float(out)
@@ -129,6 +122,9 @@ def test_composite_frames_output_feeds_video_writer(tmp_path):
     assert np.abs(video.frames[3].astype(np.int16) - reference).mean() < 12
 
 
-def test_output_size():
-    assert output_size(4001, 3001, 0) == (4000, 3000)
-    assert output_size(8000, 6000, 4000) == (4000, 3000)
+def test_composite_frames_output_is_exactly_the_picture_size():
+    """Odd sizes too; an old node that still sends output_long_side is ignored."""
+    pic = _picture(401, 301)
+    crop, info, _, _, _ = _crop(pic)
+    out, _ = PromptGenCompositeFrames().run(crop.repeat(2, 1, 1, 1), info, 16, "off", output_long_side=200)["result"]
+    assert out.shape == (2, 301, 401, 3)

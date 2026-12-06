@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..comfy import VIDEO_CATEGORY, Progress, check_interrupted, log
-from ..core.crop_composite import COLOR_MODES, Compositor, CropBox, box_from_mask, clamp_box, crop_image, resize
+from ..core.crop_composite import COLOR_MODES, Compositor, CropBox, box_from_mask, clamp_box, crop_image
 from .common import INT_MAX
 
 CROP_TYPE = "PROMPTGEN_CROP"
@@ -75,21 +75,12 @@ class PromptGenCropForVideo:
 
 # ---- Composite Video Frames ------------------------------------------------------------------
 
-def output_size(image_width: int, image_height: int, long_side: int) -> tuple[int, int]:
-    """Even frame size (video encoders need it): the picture scaled down so its long side is at most
-    long_side (0 = full size)."""
-    scale = min(1.0, long_side / max(image_width, image_height)) if long_side > 0 else 1.0
-    w, h = int(round(image_width * scale)), int(round(image_height * scale))
-    return max(2, w - w % 2), max(2, h - h % 2)
-
-
 class PromptGenCompositeFrames:
     DESCRIPTION = (
         "Puts the frames of a video made from a Crop for Video crop back into the whole picture: scales them to "
         "the crop's size, fades them in at the edges and matches their colour to the picture. Put it between "
-        "VAE Decode and Create Video, so the frames are pasted back before the video is compressed. Every "
-        "output frame is a whole picture (a 6000x4000 picture takes 290 MB per frame); output_long_side makes "
-        "them smaller."
+        "VAE Decode and Create Video, so the frames are pasted back before the video is compressed. The output "
+        "frames are exactly the size of the uncropped picture."
     )
     CATEGORY = VIDEO_CATEGORY
     FUNCTION = "run"
@@ -112,36 +103,24 @@ class PromptGenCompositeFrames:
                                                          "video matches the picture. 'per frame (smoothed)' "
                                                          "follows drift over time; 'first frame only' applies one "
                                                          "fixed correction."}),
-                "output_long_side": ("INT", {"default": 0, "min": 0, "max": 16384, "step": 2,
-                                             "tooltip": "Scale the output frames down so their long side is at "
-                                                        "most this (saves memory; players and NVIDIA H.264 stop at "
-                                                        "4096). 0 = the picture's full size."}),
             },
         }
 
-    def run(self, frames, crop_info, feather, color_match, output_long_side=0):
+    def run(self, frames, crop_info, feather, color_match, **_old_settings):
+        # **_old_settings: nodes placed from an earlier version may still send output_long_side; ignored.
         import torch
 
         comp = Compositor(crop_info.image, crop_info.box, feather, color_match)
         b = crop_info.box
-        out_w, out_h = output_size(b.image_width, b.image_height, output_long_side)
         info = (f"Pasted {frames.shape[0]} frames ({frames.shape[2]}x{frames.shape[1]}) into a {b.width}x"
-                f"{b.height} box at ({b.x}, {b.y}) of the {b.image_width}x{b.image_height} picture. Output "
-                f"{out_w}x{out_h}.")
-        scaled = (out_w, out_h) != (b.image_width, b.image_height)
-        out = torch.empty((frames.shape[0], out_h, out_w, 3), dtype=torch.float32)
+                f"{b.height} box at ({b.x}, {b.y}) of the {b.image_width}x{b.image_height} picture.")
+        out = torch.empty((frames.shape[0], b.image_height, b.image_width, 3), dtype=torch.float32)
         progress = Progress(frames.shape[0])
         for start in range(0, frames.shape[0], CHUNK):
             check_interrupted()
             crops = comp.crop_frames(frames[start:start + CHUNK])
-            for i in range(crops.shape[0]):
-                if scaled:
-                    full = crop_info.image.clone()
-                    full[b.y:b.y + b.height, b.x:b.x + b.width] = crops[i]
-                    out[start + i] = resize(full[None], out_w, out_h)[0]
-                else:
-                    out[start + i] = crop_info.image
-                    out[start + i, b.y:b.y + b.height, b.x:b.x + b.width] = crops[i]
+            out[start:start + crops.shape[0]] = crop_info.image
+            out[start:start + crops.shape[0], b.y:b.y + b.height, b.x:b.x + b.width] = crops
             progress.update(crops.shape[0])
         log.info(info)
         return {"ui": {"text": [info]}, "result": (out, info)}

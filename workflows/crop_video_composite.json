@@ -233,8 +233,7 @@
    },
    "widgets_values": [
     48,
-    "per frame (smoothed)",
-    0
+    "per frame (smoothed)"
    ]
   },
   {
@@ -333,7 +332,7 @@
    "outputs": [],
    "properties": {},
    "widgets_values": [
-    "Crop part of a big picture, make a video of the crop with MiniMax H3, paste every frame back into the picture before Create Video compresses it.\n\n1. Load Image: your big picture. Right-click it > Open in MaskEditor and paint over the part to animate. Without a mask, Crop for Video uses x, y, width and height.\n\n2. In your H3 workflow: Crop for Video's crop > H3's image / first_frame input. Set H3's width and height as usual; the frames are scaled back to the crop's size. A crop with about the same shape as H3's size looks best.\n\n3. Replace the orange stand-in with your 'Decoding and create video' group: VAE Decode's IMAGE > Composite Video Frames' frames, and Composite Video Frames' frames > Create Video's images. VAE Decode Audio stays connected straight to Create Video's audio (the frame count doesn't change, so the sound stays in sync).\n\n4. Save Video (or PromptGen Save Video (High Quality)) after Create Video, as usual.\n\nEvery output frame is the whole picture. For big pictures set output_long_side (e.g. 3840) to save memory and keep the video playable."
+    "Crop part of a big picture, make a video of the crop with MiniMax H3, paste every frame back into the picture before Create Video compresses it.\n\n1. Load Image: your big picture. Right-click it > Open in MaskEditor and paint over the part to animate. Without a mask, Crop for Video uses x, y, width and height.\n\n2. In your H3 workflow: Crop for Video's crop > H3's image / first_frame input. Set H3's width and height as usual; the frames are scaled back to the crop's size. A crop with about the same shape as H3's size looks best.\n\n3. Replace the orange stand-in with your 'Decoding and create video' group: VAE Decode's IMAGE > Composite Video Frames' frames, and Composite Video Frames' frames > Create Video's images. VAE Decode Audio stays connected straight to Create Video's audio (the frame count doesn't change, so the sound stays in sync).\n\n4. Save Video (or PromptGen Save Video (High Quality)) after Create Video, as usual.\n\nEvery output frame is the whole picture, exactly its original size."
    ],
    "title": "How to use"
   }
