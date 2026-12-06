@@ -239,7 +239,7 @@ def test_new_inputs_have_tooltips_and_keep_eye_is_last():
 
 
 @pytest.mark.parametrize("name", ["vr180_to_flat_video.json", "vr180_to_flat_image.json", "mono_to_vr180_image.json",
-                                  "mono_to_vr180_sbs.json"])
+                                  "mono_to_vr180_sbs.json", "trapezium_warp.json"])
 def test_example_workflows_match_the_nodes(name):
     import json
     from pathlib import Path

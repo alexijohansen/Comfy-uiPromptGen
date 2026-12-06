@@ -636,6 +636,64 @@ Inputs: `crop_info`; the frames as `frames` (IMAGE) or `video` (VIDEO, for examp
 
 The same compositing as Composite & Save Video, but outputs the whole pictures as frames instead of saving them, for when something else comes after. Every frame is a full-size float image (a 6000x4000 picture takes 290 MB per frame), so for big pictures and long clips use Composite & Save Video.
 
+### PromptGen Trapezium Warp (fake perspective)
+
+Fakes a change of perspective by squeezing or stretching the picture into a trapezium: you set how wide the top and the bottom should be, in % of the picture, and every row in between is scaled around the centre. The output is the same size as the input. Top 120 / bottom 100 looks like looking down on the scene, top 80 / bottom 100 like looking up. Where a row is wider than 100% its sides are cropped; where it is narrower, the gap on each side is filled by repeating that row's outermost pixel, so there are no black corners. Works on a single picture or a batch of frames. Found under PromptGen/image.
+
+| Input | Type | Description |
+|---|---|---|
+| `image` | IMAGE | A picture (e.g. from Load Image) or a batch of frames. |
+| `top_width_percent` | FLOAT | Width of the top row, in % of the picture. Default 100, 10 to 400. |
+| `bottom_width_percent` | FLOAT | Width of the bottom row. Default 100, 10 to 400. |
+| `true_perspective` | BOOLEAN | Off (default): every row keeps its height and the width changes evenly from top to bottom. On: behaves like a really tilted plane, so the rows bunch up towards the narrow edge (the far side looks farther away). Usually more convincing for big differences. |
+| `interpolation` | list | `bilinear` (default, smooth), `bicubic` (a bit sharper) or `nearest` (hard pixels, for pixel art or masks). |
+
+| Output | Type | Description |
+|---|---|---|
+| `image` | IMAGE | The warped picture, the same size as the input. |
+
+### PromptGen Color Key (remove background colour)
+
+Makes a cut-out from a picture on a plain background, white by default. Every pixel is "unmixed" from the key colour (like GIMP's Color to Alpha): a pixel that is half red and half white along an edge gets an alpha of about 0.5, so the edges come out antialiased instead of jagged. `tolerance` and `softness` then decide what is removed completely and what is solid. `shrink_px` pulls the edge in to get rid of fringes, and `despill` takes the white out of the half-transparent edge pixels so they don't glow over a dark background. Connect `image` and `alpha` to [Composite Image](#promptgen-composite-image).
+
+| Input | Type | Description |
+|---|---|---|
+| `image` | IMAGE | A picture (or frames) on a plain background. |
+| `key_color` | STRING | The background colour to remove: `#ffffff` (default), `#fff` or `255,255,255`. |
+| `tolerance` | FLOAT | How different from the key colour a pixel may be and still be removed completely, 0..1. Default 0.04. Raise it for noisy or JPEG backgrounds. |
+| `softness` | FLOAT | Above the tolerance the alpha rises from 0 to 1 over this range. Default 0.5. 1 = fully unmixed (smoothest edges, but light parts of the subject turn see-through); lower makes light parts solid; 0 = hard edges. |
+| `shrink_px` | INT | Pulls the edge of the cut-out in by this many pixels. Default 1. Raise it if a light fringe shows. |
+| `feather_px` | FLOAT | Blurs the alpha's edge a little after shrinking. Default 0.5; 0 = off. |
+| `despill` | BOOLEAN | Removes the key colour from the half-transparent edge pixels. Default on. |
+
+| Output | Type | Description |
+|---|---|---|
+| `image` | IMAGE | The picture, with the key colour taken out of its edges when `despill` is on. |
+| `alpha` | MASK | 1 = keep (the subject), 0 = background. |
+| `mask` | MASK | The same, inverted (1 = background), the way Load Image gives its MASK. |
+
+### PromptGen Composite Image
+
+Puts one picture (`foreground`) on top of another (`background`), using an optional `alpha` for the see-through parts. With both offsets at 0 the foreground is centred; `x_offset` moves it right (+) or left (-) and `y_offset` down (+) or up (-), in background pixels. `scale` resizes the foreground (and its alpha) first. The output is the size of the background; anything that sticks out is cut off. Batches work: a single background or foreground is used for every frame.
+
+| Input | Type | Description |
+|---|---|---|
+| `background` | IMAGE | The picture underneath. Sets the output size. |
+| `foreground` | IMAGE | The picture on top, e.g. Color Key's `image`. |
+| `x_offset`, `y_offset` | INT | Position in background pixels, 0, 0 = centred. |
+| `scale` | FLOAT | Size of the foreground. Default 1 (its own pixel size). |
+| `opacity` | FLOAT | 1 = solid (default), 0 = invisible. |
+| `invert_alpha` | BOOLEAN | Turn on when the mask is 1 for the background (Load Image's MASK, Color Key's `mask`). Default off. |
+| `alpha` | MASK | Optional. 1 = foreground, 0 = background shows through. Color Key's `alpha`. A different size is stretched to fit the foreground. Without it the whole rectangle is pasted. |
+
+| Output | Type | Description |
+|---|---|---|
+| `image` | IMAGE | The background with the foreground on top. |
+
+### PromptGen Refine Mask (shrink + feather)
+
+Cleans up the edge of a mask: shrinks it by `shrink_px` pixels (default 2) to get rid of fringes and halos, then softens it by `feather_px` (default 1). Use it on the MASK of an AI background remover such as RMBG, or on Color Key's `alpha`, before Composite Image. The mask should be 1 for the subject; turn on `invert` for a mask that is 1 for the background (Load Image's MASK). Output: `mask`, 1 = the subject.
+
 ## Making VR180 videos from mono videos
 
 The VR180 nodes turn ordinary (mono) videos into 180° 3D side-by-side videos for VR headsets. They need a depth map for every frame. Use ComfyUI's built-in **Depth Anything 3** nodes for that (recommended), or another depth node.
@@ -891,6 +949,39 @@ Load Image (+ mask) ──► Crop for Video ── crop ─────► Mini
 2. Replace the orange stand-in node with MiniMax H3. Local template: crop to its image input, width and height to its size, and its VIDEO (Create Video, codec `none`) to Composite & Save Video's `video` instead of the template's Save Video. API node: set Crop for Video's `aspect_ratio` to the API node's preset, crop to `first_frame`, its VIDEO to `video`.
 3. Queue. The frames are pasted back before encoding, so the video is compressed only once.
 
+### 11. Warp, cut out and paste a picture onto another
+
+[`workflows/trapezium_warp.json`](workflows/trapezium_warp.json)
+
+```
+Load Image (background) ───────────────────────────────────────────────────┐
+Load Image (foreground on white) ──► Trapezium Warp ──► Color Key ── image ──► Composite Image ──► Preview Image
+                                     (top 120%)    │               └ alpha ──┘
+                                                   └──► Preview Image (warped foreground)
+```
+
+1. Pick a background and a foreground on plain white, then queue.
+2. The foreground is warped first. Where it gets narrower the gaps are filled with its edge colour, which is white, so Color Key removes them along with the rest of the background.
+3. Move the foreground with `x_offset` / `y_offset` and resize it with `scale` on Composite Image. Raise `shrink_px` on Color Key if a white fringe shows.
+
+### 12. Cut out a person with AI and paste them onto another picture
+
+[`workflows/person_cutout_composite.json`](workflows/person_cutout_composite.json)
+
+```
+Load Image (background) ─────────────────────────────────────────────────────────────┐
+Load Image (person) ──► Trapezium Warp ──► Remove Background (RMBG) ── IMAGE ─────────► Composite Image ──► Preview Image
+                                                   ├── MASK ──► Refine Mask ── mask ──┘
+                                                   └── MASK_IMAGE ──► Preview Image (check the mask)
+```
+
+For people this works much better than Color Key: an AI model finds the person whatever the background is, including hair. It needs the **ComfyUI-RMBG** node pack: in ComfyUI Manager open Custom Nodes Manager, search for `ComfyUI-RMBG` (by 1038lab), install it and restart ComfyUI. The RMBG-2.0 model (about 900 MB) downloads itself the first time you queue.
+
+1. Pick a background and a photo of a person, then queue.
+2. If a halo of the old background shows around the person, raise `shrink_px` on Refine Mask. `refine_foreground` is on in RMBG, which also cleans the colours along the edge.
+3. Move and resize the person with `x_offset`, `y_offset` and `scale` on Composite Image.
+4. Other models in the RMBG node: `BEN2` is also good for people, `INSPYRENET` is a fallback. RMBG-2.0 is free for non-commercial use only; use BEN2 or the BiRefNet (RMBG) node for commercial work.
+
 ---
 
 ## Troubleshooting
@@ -924,6 +1015,8 @@ comfyui-promptgen/
       random_values.py     seeded random numbers (Random Float), also recomputed by settings.py
       textfiles.py         finding files for the batch loaders, reading .txt files
       images.py            reading an image file into image + mask arrays
+      perspective.py       Trapezium Warp: fake perspective with edge-pixel fill (PyTorch grid_sample)
+      compositing.py       Color Key (colour -> antialiased alpha, shrink, despill), Refine Mask, Composite Image
       video.py             reading/writing video with PyAV, encoder settings, VR180 MP4 metadata
       vr180.py             mono + depth -> VR180 side by side (PyTorch, backward sampling)
       settings.py          collects prompts, samplers, models, LoRAs and resolution for the JSON, reads it back
@@ -937,6 +1030,8 @@ comfyui-promptgen/
       ollama.py            Ollama Rewrite
       video.py             Batch Video Loader, Depth to VR180 Stereo (+ advanced settings, old version),
                            Save VR180 Video, Save Video (HQ)
+      perspective.py       Trapezium Warp
+      compositing.py       Color Key, Refine Mask, Composite Image
       common.py            shared node pieces
   js/                      frontend scripts (common.js holds shared helpers)
   workflows/               example workflows

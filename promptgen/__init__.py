@@ -1,11 +1,13 @@
 """Node registry. Node IDs must not change: saved workflows refer to them."""
 
 from .nodes.batch import PromptGenBatchImage, PromptGenBatchText
+from .nodes.compositing import PromptGenColorKey, PromptGenCompositeImage
 from .nodes.counter import PromptGenCounter
 from .nodes.crop_composite import PromptGenCompositeFrames, PromptGenCompositeSaveVideo, PromptGenCropForVideo
 from .nodes.load_file import PromptGenLoadImageFile, PromptGenLoadTextFile
 from .nodes.ollama import PromptGenOllamaRewrite
 from .nodes.paired import PromptGenPairedFilenames
+from .nodes.perspective import PromptGenTrapeziumWarp
 from .nodes.random_float import PromptGenRandomFloat
 from .nodes.settings import PromptGenGetSetting, PromptGenLoadSettings, PromptGenSaveSettings
 from .nodes.video import (PromptGenBatchVideo, PromptGenSaveVideoHQ, PromptGenSaveVR180, PromptGenSaveVR180Image,
@@ -40,6 +42,9 @@ _NODES = {
     "PromptGenCropForVideo": (PromptGenCropForVideo, "PromptGen Crop for Video"),
     "PromptGenCompositeFrames": (PromptGenCompositeFrames, "PromptGen Composite Video Frames"),
     "PromptGenCompositeSaveVideo": (PromptGenCompositeSaveVideo, "PromptGen Composite & Save Video"),
+    "PromptGenTrapeziumWarp": (PromptGenTrapeziumWarp, "PromptGen Trapezium Warp (fake perspective)"),
+    "PromptGenColorKey": (PromptGenColorKey, "PromptGen Color Key (remove background colour)"),
+    "PromptGenCompositeImage": (PromptGenCompositeImage, "PromptGen Composite Image"),
 }
 
 NODE_CLASS_MAPPINGS = {node_id: cls for node_id, (cls, _) in _NODES.items()}

@@ -13,6 +13,7 @@ log = logging.getLogger("promptgen")
 
 CATEGORY = "PromptGen"
 VIDEO_CATEGORY = f"{CATEGORY}/video"
+IMAGE_CATEGORY = f"{CATEGORY}/image"
 
 
 def output_dir() -> str | None:
