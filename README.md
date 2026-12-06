@@ -606,35 +606,41 @@ Inputs: `folder`, `index`, `auto_increment`, `when_done`, `start_frame` and `max
 
 ### PromptGen Crop for Video
 
-Crops part of a big picture for a video model (for example MiniMax H3) and remembers where the crop came from, so [Composite & Save Video](#promptgen-composite--save-video) can paste the generated frames back. Paint a mask on the picture (Load Image > Open in MaskEditor) or set `x`, `y`, `width` and `height`; a painted mask wins.
-
-The box is widened a little around its centre (or narrowed where it hits the picture's edge) so its shape exactly matches the output size. MiniMax H3 stretches its first frame to the video's size, so a crop with another shape would come back distorted.
+Crops part of a big picture for a video model (for example MiniMax H3) and remembers where the crop came from, so [Composite Video Frames](#promptgen-composite-video-frames) can paste the generated frames back. Paint a mask on the picture (Load Image > Open in MaskEditor) or set `x`, `y`, `width` and `height`; a painted mask wins. The crop keeps the picture's own pixels; the video model can make its frames at any size, they are scaled back to the crop.
 
 | Input | Description |
 |---|---|
 | `image` | The whole picture. |
 | `x`, `y`, `width`, `height` | The crop in the picture's pixels. `width`/`height` 0 = to the edge. |
-| `long_side` | Long side of the video the model makes (default 1344). 0 = the crop's own size. |
-| `multiple` | Width and height are rounded to this. MiniMax H3 needs 32. |
-| `aspect_ratio` | `free` keeps the crop's shape. Pick a preset when the model only takes presets (the H3 API node), and set the same one there. |
-| `mask`, `padding` | Optional: crop to the box around the painted mask, plus `padding` pixels. |
+| `mask` | Optional: crop to the box around the painted mask. |
 
 | Output | Type | Description |
 |---|---|---|
-| `crop` | IMAGE | The crop scaled to `width` x `height`. Use it as the video's first frame. |
-| `crop_info` | PROMPTGEN_CROP | Where the crop was, and the original picture. Connect to a composite node. |
-| `width`, `height` | INT | Connect to the video model's width and height. |
-| `info` | STRING | The crop box and sizes. |
-
-### PromptGen Composite & Save Video
-
-Pastes the frames of a video made from a Crop for Video crop back into the whole picture and saves it, a few frames at a time, so even a 6000x4000 picture needs little memory. The frames are scaled back to the crop's size (any model size works, but a different shape gets stretched and the node warns), faded in over `feather` pixels (sides on the picture's own edge are not faded), and their colour is matched to the picture in a band along the edge. The rest of every frame is the untouched picture.
-
-Inputs: `crop_info`; the frames as `frames` (IMAGE) or `video` (VIDEO, for example from MiniMax H3's Create Video or the API node: its fps and sound are used too); `feather` (default 48); `color_match` (`per frame (smoothed)` follows brightness drift over time, `first frame only` applies one fixed correction, `off`); `fps` (24 for H3); `output_long_side` (0 = the picture's size; set e.g. 3840 if the picture is too big to play, NVIDIA H.264 stops at 4096); `filename_prefix`, optional `audio` and `filename`, and the same quality settings as [Save Video (High Quality)](#promptgen-save-video-high-quality).
+| `crop` | IMAGE | The crop. Use it as the video's first frame. |
+| `crop_info` | PROMPTGEN_CROP | Where the crop was, and the original picture. Connect to Composite Video Frames. |
+| `width`, `height` | INT | The crop's size in pixels. |
+| `info` | STRING | The crop box. |
 
 ### PromptGen Composite Video Frames
 
-The same compositing as Composite & Save Video, but outputs the whole pictures as frames instead of saving them, for when something else comes after. Every frame is a full-size float image (a 6000x4000 picture takes 290 MB per frame), so for big pictures and long clips use Composite & Save Video.
+Pastes the frames of a video made from a Crop for Video crop back into the whole picture. Put it between **VAE Decode** and **Create Video**: VAE Decode's frames are still uncompressed there, so the video is compressed only once, by Create Video and Save Video as usual. The sound from VAE Decode Audio goes straight to Create Video; the frame count doesn't change, so it stays in sync.
+
+The frames are scaled back to the crop's size (any model size works; a crop with about the same shape as the video looks best), faded in over `feather` pixels (sides on the picture's own edge are not faded), and their colour is matched to the picture in a band along the edge. The rest of every frame is the untouched picture.
+
+| Input | Description |
+|---|---|
+| `frames` | The generated frames, from VAE Decode. |
+| `crop_info` | From Crop for Video. |
+| `feather` | Width of the soft edge in pixels (default 48). |
+| `color_match` | `per frame (smoothed)` follows brightness and colour drift over time, `first frame only` applies one fixed correction, `off`. |
+| `output_long_side` | Scale the frames down so their long side is at most this. 0 = the picture's size. |
+
+| Output | Type | Description |
+|---|---|---|
+| `frames` | IMAGE | The whole picture with the video pasted in, one per frame. Connect to Create Video. |
+| `info` | STRING | What was done. |
+
+**Memory:** every output frame is a whole picture as a float image: a 6000x4000 picture takes 290 MB per frame, so 124 frames (5 s of H3) take 36 GB. Set `output_long_side` (for example 3840, which also keeps the video playable: NVIDIA H.264 and many players stop at 4096) to bring that down.
 
 ### PromptGen Trapezium Warp (fake perspective)
 
@@ -940,14 +946,16 @@ Load Settings ── positive_prompt / negative_prompt ──► CLIP Text Encod
 [`workflows/crop_video_composite.json`](workflows/crop_video_composite.json)
 
 ```
-Load Image (+ mask) ──► Crop for Video ── crop ─────► MiniMax H3 (stand-in in the example) ──┐
-                              │  └──── width, height ──► H3 width / height                    │
-                              └──── crop_info ──────────► Composite & Save Video ◄── frames / video
+Load Image (+ mask) ──► Crop for Video ── crop ────────────────► MiniMax H3 ──► VAE Decode ──┐
+                              └──── crop_info ──────────────────────────────► Composite Video Frames
+                                                                                      │ frames
+                                                     VAE Decode Audio ── audio ──► Create Video ──► Save Video
 ```
 
 1. Load your picture and paint over the part to animate in the mask editor, or set the box on Crop for Video.
-2. Replace the orange stand-in node with MiniMax H3. Local template: crop to its image input, width and height to its size, and its VIDEO (Create Video, codec `none`) to Composite & Save Video's `video` instead of the template's Save Video. API node: set Crop for Video's `aspect_ratio` to the API node's preset, crop to `first_frame`, its VIDEO to `video`.
-3. Queue. The frames are pasted back before encoding, so the video is compressed only once.
+2. In your H3 workflow, connect `crop` to H3's image input and set H3's width and height as usual.
+3. The example has an orange stand-in where H3's VAE Decode goes. Put Composite Video Frames between your VAE Decode and Create Video; the audio stays connected as before.
+4. Queue. Save Video (or Save Video (High Quality)) saves the composited video.
 
 ### 11. Warp, cut out and paste a picture onto another
 

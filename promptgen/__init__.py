@@ -3,7 +3,7 @@
 from .nodes.batch import PromptGenBatchImage, PromptGenBatchText
 from .nodes.compositing import PromptGenColorKey, PromptGenCompositeImage
 from .nodes.counter import PromptGenCounter
-from .nodes.crop_composite import PromptGenCompositeFrames, PromptGenCompositeSaveVideo, PromptGenCropForVideo
+from .nodes.crop_composite import PromptGenCompositeFrames, PromptGenCropForVideo
 from .nodes.load_file import PromptGenLoadImageFile, PromptGenLoadTextFile
 from .nodes.ollama import PromptGenOllamaRewrite
 from .nodes.paired import PromptGenPairedFilenames
@@ -41,7 +41,6 @@ _NODES = {
     "PromptGenLoadImageFile": (PromptGenLoadImageFile, "PromptGen Load Image File"),
     "PromptGenCropForVideo": (PromptGenCropForVideo, "PromptGen Crop for Video"),
     "PromptGenCompositeFrames": (PromptGenCompositeFrames, "PromptGen Composite Video Frames"),
-    "PromptGenCompositeSaveVideo": (PromptGenCompositeSaveVideo, "PromptGen Composite & Save Video"),
     "PromptGenTrapeziumWarp": (PromptGenTrapeziumWarp, "PromptGen Trapezium Warp (fake perspective)"),
     "PromptGenColorKey": (PromptGenColorKey, "PromptGen Color Key (remove background colour)"),
     "PromptGenCompositeImage": (PromptGenCompositeImage, "PromptGen Composite Image"),

@@ -25,7 +25,7 @@ def test_all_nodes_registered_with_stable_ids():
         "PromptGenSaveVR180Image", "PromptGenVR180ToFlat", "PromptGenBatchVR180ToFlat",
         "PromptGenPairedFilenames", "PromptGenLoadTextFile", "PromptGenLoadImageFile",
         "PromptGenLoadSettings", "PromptGenGetSetting",
-        "PromptGenCropForVideo", "PromptGenCompositeFrames", "PromptGenCompositeSaveVideo",
+        "PromptGenCropForVideo", "PromptGenCompositeFrames",
         "PromptGenTrapeziumWarp", "PromptGenColorKey", "PromptGenCompositeImage",
     }
 

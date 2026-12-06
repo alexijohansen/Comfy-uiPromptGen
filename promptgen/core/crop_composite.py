@@ -1,9 +1,8 @@
 """Crop part of a big picture for a video model, then paste the generated frames back into the picture.
 
-The crop box is widened or narrowed a little so it has exactly the shape of the size the model generates
-(MiniMax H3 wants multiples of 32 and stretches its first frame to the canvas, so a crop with a different
-shape would come back distorted). The frames are scaled back to the crop's size and blended in with a
-soft edge; optionally their colour is matched to the picture around the edge, where drift would show.
+The crop keeps the picture's own pixels. The video model may make its frames at another size; they are
+scaled back to the crop's size and blended in with a soft edge, and optionally their colour is matched to
+the picture around the edge, where drift would show.
 
 Images are ComfyUI IMAGE tensors: (B, H, W, C) float 0..1 on the CPU.
 """
@@ -12,20 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-# MiniMax H3 (and most video models) accept shapes between 2:5 and 5:2.
-MIN_ASPECT, MAX_ASPECT = 0.4, 2.5
-
 COLOR_MODES = ("per frame (smoothed)", "first frame only", "off")
-
-# For video APIs that only take preset shapes (the MiniMax H3 API node's aspect_ratio).
-ASPECT_RATIOS = ("free", "16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "21:9")
-
-
-def parse_aspect(name: str) -> float | None:
-    if not name or name == "free":
-        return None
-    w, h = name.split(":")
-    return float(w) / float(h)
 
 
 @dataclass
@@ -36,8 +22,6 @@ class CropBox:
     height: int
     image_width: int
     image_height: int
-    gen_width: int       # size the crop was scaled to for the video model
-    gen_height: int
 
     def touches(self) -> dict:
         """Which sides of the crop lie on the picture's border (nothing to blend into there)."""
@@ -47,69 +31,20 @@ class CropBox:
 
     def describe(self) -> str:
         return (f"Crop {self.width}x{self.height} at ({self.x}, {self.y}) of a {self.image_width}x"
-                f"{self.image_height} picture, scaled to {self.gen_width}x{self.gen_height} for the video model.")
+                f"{self.image_height} picture.")
 
 
-def _snap(value: float, multiple: int) -> int:
-    return max(multiple, int(round(value / multiple)) * multiple)
-
-
-def generation_size(width: int, height: int, long_side: int, multiple: int,
-                    aspect: float | None = None) -> tuple[int, int]:
-    """The model size for a crop: long side about long_side (0 = the crop's own size), both sides
-    multiples of `multiple`, shape kept as close as the rounding allows. `aspect` forces a shape."""
-    aspect = min(max(aspect or width / height, MIN_ASPECT), MAX_ASPECT)
-    if long_side <= 0:
-        long_side = max(width, height)
-    if aspect >= 1:
-        gen_w = _snap(long_side, multiple)
-        gen_h = _snap(gen_w / aspect, multiple)
-    else:
-        gen_h = _snap(long_side, multiple)
-        gen_w = _snap(gen_h * aspect, multiple)
-    return gen_w, gen_h
-
-
-def _fit_span(start: int, length: int, new_length: int, limit: int) -> tuple[int, int]:
-    """Grow or shrink [start, start + length) to new_length around its centre, kept inside 0..limit."""
-    new_length = max(1, min(new_length, limit))
-    centre = start + length / 2
-    new_start = int(round(centre - new_length / 2))
-    new_start = min(max(new_start, 0), limit - new_length)
-    return new_start, new_length
-
-
-def fit_crop(image_width: int, image_height: int, x: int, y: int, width: int, height: int,
-             long_side: int = 1344, multiple: int = 32, aspect: float | None = None) -> CropBox:
-    """The crop box nearest to the one asked for whose shape matches the generation size.
-
-    The box is first clamped to the picture. Then the short side is widened (or, at the picture's
-    border, the long side narrowed) so width / height equals gen_width / gen_height to within a pixel.
-    """
+def clamp_box(image_width: int, image_height: int, x: int, y: int, width: int, height: int) -> CropBox:
+    """The box kept inside the picture; width / height 0 = to the right / bottom edge."""
     if image_width < 2 or image_height < 2:
         raise ValueError("The picture is too small to crop.")
     x, y = min(max(x, 0), image_width - 1), min(max(y, 0), image_height - 1)
-    width = max(2, min(width if width > 0 else image_width, image_width - x))
-    height = max(2, min(height if height > 0 else image_height, image_height - y))
-
-    gen_w, gen_h = generation_size(width, height, long_side, multiple, aspect)
-    target = gen_w / gen_h
-    if width / height < target:      # too narrow: widen, or if that hits the border, make it lower
-        new_w = int(round(height * target))
-        if new_w > image_width:
-            new_w = image_width
-            y, height = _fit_span(y, height, int(round(new_w / target)), image_height)
-        x, width = _fit_span(x, width, new_w, image_width)
-    else:                            # too wide: make it taller, or narrower at the border
-        new_h = int(round(width / target))
-        if new_h > image_height:
-            new_h = image_height
-            x, width = _fit_span(x, width, int(round(new_h * target)), image_width)
-        y, height = _fit_span(y, height, new_h, image_height)
-    return CropBox(x, y, width, height, image_width, image_height, gen_w, gen_h)
+    width = max(1, min(width if width > 0 else image_width, image_width - x))
+    height = max(1, min(height if height > 0 else image_height, image_height - y))
+    return CropBox(x, y, width, height, image_width, image_height)
 
 
-def box_from_mask(mask, padding: int = 0) -> tuple[int, int, int, int] | None:
+def box_from_mask(mask) -> tuple[int, int, int, int] | None:
     """(x, y, width, height) around the painted part of a MASK ((H, W) or (B, H, W)), or None if empty."""
     import torch
 
@@ -117,11 +52,8 @@ def box_from_mask(mask, padding: int = 0) -> tuple[int, int, int, int] | None:
     ys, xs = torch.nonzero(m > 0.5, as_tuple=True)
     if not len(xs):
         return None
-    x0, x1 = int(xs.min()) - padding, int(xs.max()) + 1 + padding
-    y0, y1 = int(ys.min()) - padding, int(ys.max()) + 1 + padding
-    x0, y0 = max(x0, 0), max(y0, 0)
-    x1, y1 = min(x1, m.shape[1]), min(y1, m.shape[0])
-    return x0, y0, x1 - x0, y1 - y0
+    x0, y0 = int(xs.min()), int(ys.min())
+    return x0, y0, int(xs.max()) + 1 - x0, int(ys.max()) + 1 - y0
 
 
 def resize(images, width: int, height: int):
@@ -135,10 +67,9 @@ def resize(images, width: int, height: int):
     return out.movedim(1, -1).clamp_(0.0, 1.0)
 
 
-def crop_for_model(image, box: CropBox):
-    """The crop of the first picture of `image`, scaled to the generation size: (1, gen_h, gen_w, 3)."""
-    region = image[:1, box.y:box.y + box.height, box.x:box.x + box.width, :3]
-    return resize(region, box.gen_width, box.gen_height)
+def crop_image(image, box: CropBox):
+    """The crop of the first picture of `image`: (1, height, width, 3), a copy."""
+    return image[:1, box.y:box.y + box.height, box.x:box.x + box.width, :3].clone()
 
 
 def feather_mask(box: CropBox, feather: int):
@@ -256,12 +187,3 @@ class Compositor:
         out = self.original[None].repeat(crops.shape[0], 1, 1, 1)
         out[:, b.y:b.y + b.height, b.x:b.x + b.width] = crops
         return out
-
-    def aspect_warning(self, frames) -> str | None:
-        """A note if the model's frames have a clearly different shape than the crop (they get stretched)."""
-        h, w = frames.shape[1], frames.shape[2]
-        crop_aspect, frame_aspect = self.box.width / self.box.height, w / h
-        if abs(frame_aspect / crop_aspect - 1) > 0.02:
-            return (f"The video is {w}x{h} but the crop is {self.box.width}x{self.box.height}: the frames are "
-                    f"stretched to fit. Set the video model's size to the crop node's width and height.")
-        return None

@@ -1,6 +1,6 @@
 {
- "last_node_id": 6,
- "last_link_id": 6,
+ "last_node_id": 8,
+ "last_link_id": 8,
  "nodes": [
   {
    "id": 1,
@@ -53,7 +53,7 @@
    ],
    "size": [
     340,
-    300
+    330
    ],
    "flags": {},
    "order": 1,
@@ -114,22 +114,18 @@
     0,
     0,
     1344,
-    768,
-    1344,
-    32,
-    "free",
-    64
+    768
    ]
   },
   {
    "id": 3,
    "type": "PreviewImage",
    "pos": [
-    780,
-    460
+    400,
+    500
    ],
    "size": [
-    320,
+    340,
     280
    ],
    "flags": {},
@@ -186,96 +182,158 @@
    "widgets_values": [
     48
    ],
-   "title": "Stand-in for MiniMax H3: replace me",
+   "title": "Stand-in for H3's VAE Decode: replace me",
    "color": "#432",
    "bgcolor": "#653"
   },
   {
    "id": 5,
-   "type": "PromptGenCompositeSaveVideo",
+   "type": "PromptGenCompositeFrames",
    "pos": [
     1140,
     120
    ],
    "size": [
-    360,
-    480
+    340,
+    200
    ],
    "flags": {},
    "order": 4,
    "mode": 0,
    "inputs": [
     {
-     "name": "crop_info",
-     "type": "PROMPTGEN_CROP",
-     "link": 5
-    },
-    {
      "name": "frames",
      "type": "IMAGE",
      "link": 6
     },
     {
-     "name": "video",
-     "type": "VIDEO",
-     "link": null
+     "name": "crop_info",
+     "type": "PROMPTGEN_CROP",
+     "link": 5
+    }
+   ],
+   "outputs": [
+    {
+     "name": "frames",
+     "type": "IMAGE",
+     "links": [
+      7
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 1
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PromptGenCompositeFrames"
+   },
+   "widgets_values": [
+    48,
+    "per frame (smoothed)",
+    0
+   ]
+  },
+  {
+   "id": 6,
+   "type": "CreateVideo",
+   "pos": [
+    1520,
+    120
+   ],
+   "size": [
+    300,
+    200
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 7
     },
     {
      "name": "audio",
      "type": "AUDIO",
      "link": null
-    },
-    {
-     "name": "filename",
-     "type": "STRING",
-     "link": null
     }
    ],
    "outputs": [
     {
-     "name": "info",
-     "type": "STRING",
-     "links": [],
+     "name": "VIDEO",
+     "type": "VIDEO",
+     "links": [
+      8
+     ],
      "slot_index": 0
     }
    ],
    "properties": {
-    "Node name for S&R": "PromptGenCompositeSaveVideo"
+    "Node name for S&R": "CreateVideo"
    },
    "widgets_values": [
-    48,
-    "per frame (smoothed)",
     24.0,
-    0,
-    "video/H3_composite",
-    "mp4",
-    "h264 (libx264)",
-    16,
-    "slow",
-    "yuv420p",
-    "aac",
-    320
+    "8",
+    "sRGB",
+    "auto",
+    "none"
    ]
   },
   {
-   "id": 6,
+   "id": 7,
+   "type": "SaveVideo",
+   "pos": [
+    1860,
+    120
+   ],
+   "size": [
+    360,
+    360
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "link": 8
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveVideo"
+   },
+   "widgets_values": [
+    "video/H3_composite",
+    "auto",
+    "auto"
+   ]
+  },
+  {
+   "id": 8,
    "type": "Note",
    "pos": [
-    40,
-    540
+    780,
+    400
    ],
    "size": [
     700,
     380
    ],
    "flags": {},
-   "order": 5,
+   "order": 7,
    "mode": 0,
    "inputs": [],
    "outputs": [],
    "properties": {},
    "widgets_values": [
-    "Crop part of a big picture, make a video of the crop, paste every frame back into the picture, save.\n\n1. Load Image: your big picture. Right-click it > Open in MaskEditor and paint over the part to animate (padding adds a margin). Without a mask, Crop for Video uses x, y, width and height.\n\n2. Replace the orange 'stand-in' node with MiniMax H3:\n  - Local H3 template: crop > the image / first_frame input; Crop for Video's width and height > the template's width and height. Take the template's VIDEO (Create Video, codec 'none') into Composite & Save Video's 'video' input instead of its own Save Video. Fps and sound come with it.\n  - H3 API node: set Crop for Video's aspect_ratio to the same preset as the API node's aspect_ratio, crop > first_frame, its VIDEO > 'video'.\n\n3. Composite & Save Video scales the frames back to the crop, fades them in over 'feather' pixels, matches colour at the edge, then encodes a few frames at a time. Use output_long_side if the picture is too big to play (e.g. 3840).\n\nWant the frames instead of a file? Use Composite Video Frames (outputs whole pictures; needs lots of memory for big pictures and long clips)."
+    "Crop part of a big picture, make a video of the crop with MiniMax H3, paste every frame back into the picture before Create Video compresses it.\n\n1. Load Image: your big picture. Right-click it > Open in MaskEditor and paint over the part to animate. Without a mask, Crop for Video uses x, y, width and height.\n\n2. In your H3 workflow: Crop for Video's crop > H3's image / first_frame input. Set H3's width and height as usual; the frames are scaled back to the crop's size. A crop with about the same shape as H3's size looks best.\n\n3. Replace the orange stand-in with your 'Decoding and create video' group: VAE Decode's IMAGE > Composite Video Frames' frames, and Composite Video Frames' frames > Create Video's images. VAE Decode Audio stays connected straight to Create Video's audio (the frame count doesn't change, so the sound stays in sync).\n\n4. Save Video (or PromptGen Save Video (High Quality)) after Create Video, as usual.\n\nEvery output frame is the whole picture. For big pictures set output_long_side (e.g. 3840) to save memory and keep the video playable."
    ],
    "title": "How to use"
   }
@@ -318,7 +376,7 @@
    2,
    1,
    5,
-   0,
+   1,
    "PROMPTGEN_CROP"
   ],
   [
@@ -326,14 +384,30 @@
    4,
    0,
    5,
-   1,
+   0,
    "IMAGE"
+  ],
+  [
+   7,
+   5,
+   0,
+   6,
+   0,
+   "IMAGE"
+  ],
+  [
+   8,
+   6,
+   0,
+   7,
+   0,
+   "VIDEO"
   ]
  ],
  "groups": [],
  "config": {},
  "extra": {
-  "notes": "Crop a big picture for MiniMax H3 and composite the video frames back before encoding. Replace the stand-in node with H3 (see the How to use note)."
+  "notes": "Crop a big picture for MiniMax H3 and composite the decoded frames back before Create Video. Replace the stand-in node with H3's VAE Decode (see the How to use note)."
  },
  "version": 0.4
 }
