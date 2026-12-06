@@ -72,9 +72,14 @@ class PromptGenCompositeImage:
     )
     CATEGORY = IMAGE_CATEGORY
     FUNCTION = "run"
-    RETURN_TYPES = ("IMAGE",)
-    RETURN_NAMES = ("image",)
-    OUTPUT_TOOLTIPS = ("The background with the foreground on top.",)
+    RETURN_TYPES = ("IMAGE", "IMAGE", "MASK")
+    RETURN_NAMES = ("image", "mask_image", "mask")
+    OUTPUT_TOOLTIPS = (
+        "The background with the foreground on top.",
+        "Where the foreground ended up, as a black and white picture the size of the background (white = "
+        "foreground). Connect to Save Image to save it.",
+        "The same as a MASK (1 = foreground), for nodes that take a mask.",
+    )
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -116,6 +121,46 @@ class PromptGenCompositeImage:
                 alpha = 1.0 - alpha
             alpha = alpha.to(device)
         with torch.no_grad():
-            out = composite(background.to(device), foreground.to(device), alpha, x_offset, y_offset, scale,
-                            opacity)
-        return (out.cpu(),)
+            out, mask = composite(background.to(device), foreground.to(device), alpha, x_offset, y_offset, scale,
+                                  opacity, return_mask=True)
+        mask = mask.cpu()
+        return out.cpu(), mask[..., None].expand(*mask.shape, 3), mask
+
+
+class PromptGenRefineMask:
+    DESCRIPTION = (
+        "Cleans up a mask's edge: shrinks it by a few pixels (gets rid of fringes and halos), then softens it. "
+        "Use it on the mask of an AI background remover (e.g. RMBG) or of Color Key before Composite Image."
+    )
+    CATEGORY = IMAGE_CATEGORY
+    FUNCTION = "run"
+    RETURN_TYPES = ("MASK",)
+    RETURN_NAMES = ("mask",)
+    OUTPUT_TOOLTIPS = ("The refined mask, the same way round as the input (unless invert is on).",)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "mask": ("MASK", {"tooltip": "A mask where 1 = the subject (e.g. RMBG's MASK, Color Key's alpha)."}),
+            "shrink_px": ("INT", {"default": 2, "min": 0, "max": 64,
+                                  "tooltip": "Pulls the edge in by this many pixels to remove fringes."}),
+            "feather_px": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 32.0, "step": 0.1,
+                                     "tooltip": "Softens the edge after shrinking. 0 = off."}),
+            "invert": ("BOOLEAN", {"default": False,
+                                   "tooltip": "Turn on when the input is 1 for the background (Load Image's MASK). "
+                                              "The output is then 1 for the subject."}),
+        }}
+
+    def run(self, mask, shrink_px, feather_px, invert=False):
+        import torch
+
+        from ..core.compositing import blur_alpha, shrink_alpha
+
+        m = mask.float()
+        if m.dim() == 2:
+            m = m[None]
+        if invert:
+            m = 1.0 - m
+        with torch.no_grad():
+            out = blur_alpha(shrink_alpha(m.to(torch_device()), shrink_px), feather_px)
+        return (out.clamp(0, 1).cpu(),)

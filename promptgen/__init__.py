@@ -1,7 +1,7 @@
 """Node registry. Node IDs must not change: saved workflows refer to them."""
 
 from .nodes.batch import PromptGenBatchImage, PromptGenBatchText
-from .nodes.compositing import PromptGenColorKey, PromptGenCompositeImage
+from .nodes.compositing import PromptGenColorKey, PromptGenCompositeImage, PromptGenRefineMask
 from .nodes.counter import PromptGenCounter
 from .nodes.crop_composite import PromptGenCompositeFrames, PromptGenCropForVideo
 from .nodes.load_file import PromptGenLoadImageFile, PromptGenLoadTextFile
@@ -44,6 +44,7 @@ _NODES = {
     "PromptGenTrapeziumWarp": (PromptGenTrapeziumWarp, "PromptGen Trapezium Warp (fake perspective)"),
     "PromptGenColorKey": (PromptGenColorKey, "PromptGen Color Key (remove background colour)"),
     "PromptGenCompositeImage": (PromptGenCompositeImage, "PromptGen Composite Image"),
+    "PromptGenRefineMask": (PromptGenRefineMask, "PromptGen Refine Mask (shrink + feather)"),
 }
 
 NODE_CLASS_MAPPINGS = {node_id: cls for node_id, (cls, _) in _NODES.items()}

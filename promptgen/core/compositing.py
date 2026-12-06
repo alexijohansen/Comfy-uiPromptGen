@@ -127,11 +127,15 @@ def _resize(x, h, w):
     return y.permute(0, 2, 3, 1)
 
 
-def composite(background, foreground, alpha=None, x_offset=0, y_offset=0, scale=1.0, opacity=1.0):
+def composite(background, foreground, alpha=None, x_offset=0, y_offset=0, scale=1.0, opacity=1.0,
+              return_mask=False):
     """Paste ``foreground`` (scaled by ``scale``) over ``background``. With offsets 0 its centre is on the
     background's centre; x_offset moves it right, y_offset down, in background pixels. Parts outside the
     background are cut off. ``alpha`` (B, H, W, 1 = foreground) may be any size; it is stretched to the
-    foreground. Batches: either side may be a single picture, which is used for every frame."""
+    foreground. Batches: either side may be a single picture, which is used for every frame.
+
+    With ``return_mask`` it returns (image, mask): mask (B, H, W) is the foreground's alpha (with opacity) as
+    placed on the background, 0 everywhere else."""
     import torch
 
     if scale <= 0:
@@ -152,9 +156,10 @@ def composite(background, foreground, alpha=None, x_offset=0, y_offset=0, scale=
     top, left = (bh - fh) // 2 + y_offset, (bw - fw) // 2 + x_offset
     y0, y1, x0, x1 = max(top, 0), min(top + fh, bh), max(left, 0), min(left + fw, bw)
     out = bg.clone()
-    if y0 >= y1 or x0 >= x1:
-        return out  # entirely outside
-    f = fg[:, y0 - top:y1 - top, x0 - left:x1 - left]
-    m = a[:, y0 - top:y1 - top, x0 - left:x1 - left, None]
-    out[:, y0:y1, x0:x1] = bg[:, y0:y1, x0:x1] * (1 - m) + f * m
-    return out
+    mask = torch.zeros(bg.shape[:3], device=bg.device)
+    if y0 < y1 and x0 < x1:  # else entirely outside
+        f = fg[:, y0 - top:y1 - top, x0 - left:x1 - left]
+        m = a[:, y0 - top:y1 - top, x0 - left:x1 - left]
+        out[:, y0:y1, x0:x1] = bg[:, y0:y1, x0:x1] * (1 - m[..., None]) + f * m[..., None]
+        mask[:, y0:y1, x0:x1] = m
+    return (out, mask) if return_mask else out

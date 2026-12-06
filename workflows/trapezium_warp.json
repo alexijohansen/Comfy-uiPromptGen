@@ -1,6 +1,6 @@
 {
- "last_node_id": 7,
- "last_link_id": 7,
+ "last_node_id": 8,
+ "last_link_id": 8,
  "nodes": [
   {
    "id": 1,
@@ -222,6 +222,20 @@
       6
      ],
      "slot_index": 0
+    },
+    {
+     "name": "mask_image",
+     "type": "IMAGE",
+     "links": [
+      8
+     ],
+     "slot_index": 1
+    },
+    {
+     "name": "mask",
+     "type": "MASK",
+     "links": [],
+     "slot_index": 2
     }
    ],
    "properties": {
@@ -290,6 +304,36 @@
    },
    "widgets_values": [],
    "title": "Warped foreground"
+  },
+  {
+   "id": 8,
+   "type": "SaveImage",
+   "pos": [
+    1620,
+    530
+   ],
+   "size": [
+    420,
+    320
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 8
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveImage"
+   },
+   "widgets_values": [
+    "composite/mask"
+   ],
+   "title": "Save mask"
   }
  ],
  "links": [
@@ -346,6 +390,14 @@
    3,
    0,
    7,
+   0,
+   "IMAGE"
+  ],
+  [
+   8,
+   5,
+   1,
+   8,
    0,
    "IMAGE"
   ]

@@ -123,10 +123,49 @@ def test_key_then_composite_nodes():
     assert torch.allclose(alpha + mask, torch.ones_like(alpha))
     comp = NODE_CLASS_MAPPINGS["PromptGenCompositeImage"]()
     bg = torch.zeros(1, 60, 80, 3)
-    (out,) = comp.run(bg, fg, 0, 0, 1.0, 1.0, False, alpha)
+    out, mask_image, placed = comp.run(bg, fg, 0, 0, 1.0, 1.0, False, alpha)
     assert out.shape == bg.shape
     assert float(out[0, 30, 40, 0]) == pytest.approx(1, abs=1e-4)  # red disc in the middle
     assert float(out[0, 2, 2].sum()) == 0  # no white box around it
     # the inverted mask with invert_alpha gives the same picture
-    (out2,) = comp.run(bg, fg, 0, 0, 1.0, 1.0, True, mask)
+    out2 = comp.run(bg, fg, 0, 0, 1.0, 1.0, True, mask)[0]
     assert torch.allclose(out, out2, atol=1e-6)
+
+
+def test_refine_mask_node():
+    node = NODE_CLASS_MAPPINGS["PromptGenRefineMask"]()
+    m = torch.zeros(1, 20, 20)
+    m[:, 5:15, 5:15] = 1
+    (hard,) = node.run(m, 2, 0.0)
+    assert float(hard.sum()) == 36  # 10x10 -> 6x6
+    (soft,) = node.run(m, 2, 1.0)
+    assert 0 < float(soft[0, 10, 7]) < 1 and float(soft[0, 10, 10]) == pytest.approx(1, abs=1e-3)
+    (inv,) = node.run(1 - m[0], 0, 0.0, True)  # 2-D mask, 1 = background
+    assert inv.shape == (1, 20, 20) and torch.equal(inv, m)
+
+
+def test_composite_mask_output_is_the_placed_alpha():
+    bg = torch.zeros(1, 30, 40, 3)
+    fg = torch.ones(1, 10, 10, 3)
+    alpha = torch.zeros(1, 10, 10)
+    alpha[:, 2:8, 2:8] = 1
+    out, mask = cp.composite(bg, fg, alpha, x_offset=-20, y_offset=5, scale=2.0, opacity=0.5, return_mask=True)
+    assert mask.shape == (1, 30, 40)
+    # the alpha's square (4..16 of the 20x20 foreground) placed at left -10, top 10, then clipped
+    ys, xs = torch.nonzero(mask[0] > 0.25, as_tuple=True)
+    assert (int(ys.min()), int(ys.max()), int(xs.min()), int(xs.max())) == (14, 25, 0, 5)
+    assert float(mask.max()) == pytest.approx(0.5)
+    assert torch.allclose(out[..., 0], mask)  # white over black: the picture is the mask
+    assert float(cp.composite(bg, fg, None, x_offset=500, return_mask=True)[1].sum()) == 0
+
+
+def test_composite_node_mask_outputs():
+    comp = NODE_CLASS_MAPPINGS["PromptGenCompositeImage"]()
+    assert comp.RETURN_NAMES == ("image", "mask_image", "mask")
+    bg, fg = torch.rand(2, 16, 16, 3), torch.rand(1, 8, 8, 3)
+    alpha = torch.zeros(1, 8, 8)
+    alpha[:, :4] = 1
+    out, mask_image, mask = comp.run(bg, fg, 0, 0, 1.0, 1.0, False, alpha)
+    assert out.shape == (2, 16, 16, 3) and mask_image.shape == (2, 16, 16, 3) and mask.shape == (2, 16, 16)
+    assert torch.equal(mask_image[..., 0], mask) and torch.equal(mask_image[..., 2], mask)
+    assert float(mask.sum()) == 2 * 4 * 8

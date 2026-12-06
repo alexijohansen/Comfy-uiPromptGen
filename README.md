@@ -679,7 +679,7 @@ Makes a cut-out from a picture on a plain background, white by default. Every pi
 
 ### PromptGen Composite Image
 
-Puts one picture (`foreground`) on top of another (`background`), using an optional `alpha` for the see-through parts. With both offsets at 0 the foreground is centred; `x_offset` moves it right (+) or left (-) and `y_offset` down (+) or up (-), in background pixels. `scale` resizes the foreground (and its alpha) first. The output is the size of the background; anything that sticks out is cut off. Batches work: a single background or foreground is used for every frame.
+Puts one picture (`foreground`) on top of another (`background`), using an optional `alpha` for the see-through parts. With both offsets at 0 the foreground is centred; `x_offset` moves it right (+) or left (-) and `y_offset` down (+) or up (-), in background pixels. `scale` resizes the foreground (and its alpha) first. The output is the size of the background; anything that sticks out is cut off. Batches work: a single background or foreground is used for every frame. It also outputs where the foreground ended up as a black and white mask, so you can save it separately.
 
 | Input | Type | Description |
 |---|---|---|
@@ -694,6 +694,8 @@ Puts one picture (`foreground`) on top of another (`background`), using an optio
 | Output | Type | Description |
 |---|---|---|
 | `image` | IMAGE | The background with the foreground on top. |
+| `mask_image` | IMAGE | Where the foreground ended up: a black and white picture the size of the background, white = foreground (its alpha after offset, scale and opacity). Connect it to Save Image to save the mask separately. |
+| `mask` | MASK | The same as a MASK (1 = foreground), for nodes that take a mask. |
 
 ### PromptGen Refine Mask (shrink + feather)
 
@@ -970,6 +972,7 @@ Load Image (foreground on white) ──► Trapezium Warp ──► Color Key �
 1. Pick a background and a foreground on plain white, then queue.
 2. The foreground is warped first. Where it gets narrower the gaps are filled with its edge colour, which is white, so Color Key removes them along with the rest of the background.
 3. Move the foreground with `x_offset` / `y_offset` and resize it with `scale` on Composite Image. Raise `shrink_px` on Color Key if a white fringe shows.
+4. The mask of where the foreground ended up is saved too, by the Save mask node (`output/composite/mask_00001_.png`).
 
 ### 12. Cut out a person with AI and paste them onto another picture
 
@@ -986,7 +989,7 @@ For people this works much better than Color Key: an AI model finds the person w
 
 1. Pick a background and a photo of a person, then queue.
 2. If a halo of the old background shows around the person, raise `shrink_px` on Refine Mask. `refine_foreground` is on in RMBG, which also cleans the colours along the edge.
-3. Move and resize the person with `x_offset`, `y_offset` and `scale` on Composite Image.
+3. Move and resize the person with `x_offset`, `y_offset` and `scale` on Composite Image. The person's mask, placed the same way, is saved by the Save mask node.
 4. Other models in the RMBG node: `BEN2` is also good for people, `INSPYRENET` is a fallback. RMBG-2.0 is free for non-commercial use only; use BEN2 or the BiRefNet (RMBG) node for commercial work.
 
 ---

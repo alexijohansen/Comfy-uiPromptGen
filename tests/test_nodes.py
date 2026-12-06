@@ -26,7 +26,7 @@ def test_all_nodes_registered_with_stable_ids():
         "PromptGenPairedFilenames", "PromptGenLoadTextFile", "PromptGenLoadImageFile",
         "PromptGenLoadSettings", "PromptGenGetSetting",
         "PromptGenCropForVideo", "PromptGenCompositeFrames",
-        "PromptGenTrapeziumWarp", "PromptGenColorKey", "PromptGenCompositeImage",
+        "PromptGenTrapeziumWarp", "PromptGenColorKey", "PromptGenCompositeImage", "PromptGenRefineMask",
     }
 
 
