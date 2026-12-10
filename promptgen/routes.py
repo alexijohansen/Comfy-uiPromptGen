@@ -5,11 +5,11 @@ from __future__ import annotations
 import os
 
 from .comfy import output_dir
-from .core.counting import reset_counter
 from .core.settings import SETTINGS_EXTENSIONS
 from .core.textfiles import IMAGE_EXTENSIONS, TEXT_EXTENSIONS, list_files, resolve_folder
 from .core.video import VIDEO_EXTENSIONS, VideoStream
 from .core.video_join import resolve_list_path
+from .nodes.video_join import restart_video_list
 
 # How video files are labelled for the browser's player. .mov is nearly always H.264/H.265 in an MP4-like box,
 # which browsers play when told it is video/mp4.
@@ -37,10 +37,10 @@ if PromptServer is not None:
         except (OSError, ValueError) as e:
             return web.json_response({"error": str(e)}, status=400)
 
-    @PromptServer.instance.routes.get("/promptgen/reset_counter")
-    async def reset_counter_route(request):
-        """Forget a node's auto-increment count (used by 'Render & join all videos' to start at the first video)."""
-        reset_counter((request.query.get("kind", ""), request.query.get("node", "")))
+    @PromptServer.instance.routes.get("/promptgen/video_list/start")
+    async def video_list_start(request):
+        """'Render & join all videos': start the Video List Loader ?node=... at the first video."""
+        restart_video_list(request.query.get("node") or None)
         return web.json_response({"ok": True})
 
     def _video_path(request) -> str:

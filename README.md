@@ -423,30 +423,22 @@ Supported files: `.mp4`, `.mov`, `.mkv`, `.webm`, `.avi` and `.m4v`, directly in
 
 ### PromptGen Video List Loader
 
-Like the Batch Video Loader, but instead of a folder you type the videos, one per line, in the order you want them. The videos can be in different folders. Each run loads the next one, so with **▶ Render & join all videos** every video gets its own run and only one video is in memory at a time. Use it with [Join Videos](#promptgen-join-videos) to turn several videos into one.
+Type your videos, one per line, in the order they should play, and click **▶ Render & join all videos**. That's all: each video goes through the workflow (depth, stereo, save) in its own run, so only one video is in memory at a time, and [Join Videos](#promptgen-join-videos) combines the clips into one video after the last run. The videos can be in different folders.
 
 ```
 D:\clips\intro.mp4
 "D:\holiday\day 2\beach.mov"
-D:\holiday\day 3\boat.mp4 | 120 | 300
+D:\holiday\day 3\boat.mp4 | in 0:05.000 | out 0:20.000
 # D:\clips\not_this_one.mp4
 ```
 
 **Trimming (in/out points):** under the list, pick a clip and click **✂ Trim…** (also in the node's right-click menu). A large trim editor opens with a big player and a timeline you can click and drag. Step with the buttons or the keys: `←` / `→` one frame, `Ctrl+←` / `Ctrl+→` 10 frames, `Shift+←` / `Shift+→` one second, `Space` play/pause, mouse wheel on the timeline one frame. The current frame number and time are shown in fields you can type into to jump there. Press `I` or **Set in here** and `O` or **Set out here** to set the in and out points, or type the exact frame number or time into the In and Out fields. `Shift+I` / `Shift+O` jump to them, `L` plays just the part that will be used, `Page Up` / `Page Down` go to the other clips and `Esc` closes the editor. The editor writes the times into that clip's line, for example `D:\clips\intro.mp4 | in 0:03.200 | out 0:41.000`, so they are saved with the workflow and you can also type or change them by hand (seconds like `41` or `m:ss.mmm`). The frame at `out` is not included; the editor shows the last frame that is. **Clear in and out** goes back to the whole clip. The browser plays H.264 MP4, MOV and WebM files; many browsers can't play H.265, MKV or AVI, but the loader still reads them, so type the frames or times for those. The player only reads files: it streams the listed video from ComfyUI's server, and only video files.
 
-Each line is a full path (quotes from Windows' *Copy as path* are fine) or a path inside ComfyUI's `output` folder. Add `| start_frame | max_frames` to use only part of a video: the third line above starts at frame 120 and takes 300 frames. Leave a number empty (`path | | 300`) to use the node's own value. `in` / `out` times win over these frame numbers. Lines starting with `#` are skipped. Every file in the list is checked on every run, so a typo stops the first run instead of the last. When every video is done, an extra run is not an error: the loader shows *All N videos are done*, skips the rest of the workflow and sets `index` back to 0, so the next queue starts over.
+Each line is a full path (quotes from Windows' *Copy as path* are fine) or a path inside ComfyUI's `output` folder. Lines starting with `#` are skipped. Every file in the list is checked on every run, so a typo stops the first run instead of the last.
 
-| Input | Type | Description |
-|---|---|---|
-| `videos` | STRING | The list, one video per line. |
-| `index` | INT | Which line to load. `0` is the first video (comment lines don't count). |
-| `auto_increment` | BOOLEAN | On (the default): `index` goes up by 1 on every run. |
-| `when_done` | list | **stop** or **start over** after the last video. |
-| `start_frame`, `max_frames` | INT | For the lines that don't set their own. `max_frames` 0 loads the whole video. |
+The outputs are `frames`, `fps`, `audio`, `name`, `index` (the line, from 0) and `total` (the number of videos in the list). Connect `index` and `total` to Join Videos. When two videos in the list have the same file name (for example `Shot010\001.mp4` and `Shot020\001.mp4`), `name` gets the folder in front (`Shot010_001`, `Shot020_001`), so the saved clips don't end up as `001` and `001_2`.
 
-The outputs are the same as the Batch Video Loader's: `frames`, `fps`, `audio`, `name`, `index` (the line, from 0) and `total` (the number of videos in the list). Connect `index` and `total` to Join Videos.
-
-**▶ Render & join all videos button:** the one button you need. It always starts at the first video (it sets `index` to 0 and `auto_increment` on for you) and queues one run per video. Join Videos joins them after the last run. `index` and `auto_increment` are only for redoing a single clip by hand.
+**▶ Render & join all videos button:** starts at the first video and queues one run per video. ComfyUI's own Run button also works: each Run loads the next video, and after the last one it starts at the first again. If you cancel half way, click the button again to start over.
 
 ### PromptGen Join Videos
 
@@ -454,7 +446,7 @@ Put it after Save VR180 Video. On every run it remembers the clip that was just 
 
 Joining is fast and loses no quality: the picture of each clip is copied as it is, not encoded again. Only the sound is re-encoded into one track (AAC, or the clip's lossless codec if you saved with ALAC/FLAC/PCM). A clip without sound gets silence, so picture and sound stay in step. The clips may have different frame rates, but they must have the same resolution, codec and pixel format, which they do when they come from the same Save VR180 Video node.
 
-The list of clips is kept in a small file in `output/.promptgen_join/` (one per Join Videos node), so it survives a ComfyUI restart half way, and you can change `filename_prefix` between runs without losing clips. Index 0 starts a new joined video. To redo one clip, set the loader's `index` to that clip with `auto_increment` off and queue once: the new clip replaces the old one and the joined video is made again (as a new file).
+The list of clips is kept in a small file in `output/.promptgen_join/` (one per Join Videos node), so it survives a ComfyUI restart half way, and you can change `filename_prefix` between runs without losing clips. Index 0 starts a new joined video. If a clip went wrong, fix it and click **▶ Render & join all videos** again.
 
 | Input | Type | Description |
 |---|---|---|
@@ -833,8 +825,7 @@ Video List Loader ── frames ──► ... ──► Depth to VR180 Stereo �
 ```
 
 1. Type your videos into the loader, one per line, in the order they should play. To cut the start or end of a clip, pick it under the list, click **✂ Trim…** and set the in and out frames (keys `I` and `O`).
-2. Test the look as in the steps above: `auto_increment` off, `max_frames` about 30, queue once. Join Videos joins nothing yet unless the list has only one video.
-3. Set `max_frames` back to 0 and click **▶ Render & join all videos**. Each run makes one clip in `output/vr180/clips/`; the last run joins them into one video in `output/vr180/`.
+2. Click **▶ Render & join all videos**. Each run makes one clip in `output/vr180/clips/`; the last run joins them into one video in `output/vr180/`.
 
 Every video is rendered with the same settings, so they fit together. Each run only holds one video in memory, so a long edit needs no more memory than its longest clip.
 

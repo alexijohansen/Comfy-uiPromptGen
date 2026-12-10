@@ -10,7 +10,8 @@ import numpy as np
 import pytest
 
 from promptgen import NODE_CLASS_MAPPINGS, comfy
-from promptgen.core.video_join import SegmentList, format_time, missing_files, parse_time, parse_video_list
+from promptgen.core.video_join import (SegmentList, format_time, missing_files, parse_time, parse_video_list,
+                                      unique_names)
 
 SR = 44100
 
@@ -246,37 +247,77 @@ def test_join_node_waits_for_the_last_clip_then_joins(out):
 def test_video_list_loader_walks_the_list(out):
     pytest.importorskip("av")
     pytest.importorskip("torch")
-    from promptgen.nodes.video_join import PromptGenVideoList
+    from promptgen.nodes.video_join import PromptGenVideoList, restart_video_list
 
     _clip(out / "first.mp4", 10, 10)
     _clip(out / "second.mp4", 20, 10)
     node = PromptGenVideoList()
-    videos = f"first.mp4\n# not this one\n{out / 'second.mp4'} | 5 | 4"
-    res = node.run(videos, 0, True, "stop", 0, 0, unique_id="1")
+    videos = f"first.mp4\n# not this one\n{out / 'second.mp4'} | in 0.5 | out 0.9"
+    restart_video_list("1")
+    res = node.run(videos, unique_id="1")
     frames, fps, audio, name, index, total = res["result"]
     assert frames.shape[0] == 10 and name == "first" and (index, total) == (0, 2)
-    assert res["ui"]["loaded"] == ["1/2: first.mp4"] and res["ui"]["next_number"] == [1]
-    res = node.run(videos, 0, True, "stop", 0, 0, unique_id="1")  # same widget value: counts on
+    assert res["ui"]["loaded"] == ["1/2: first.mp4"]
+    res = node.run(videos, unique_id="1")
     frames, _, _, name, index, _ = res["result"]
-    assert frames.shape[0] == 4 and name == "second" and index == 1
-    # After the last video: no error, the rest of the workflow is skipped and the index goes back to 0.
-    res = node.run(videos, 0, True, "stop", 0, 0, unique_id="1")
-    assert "done" in res["ui"]["loaded"][0] and res["ui"]["reset_number"] == [0]
-    assert res["result"] == (None,) * 6
-    res = node.run(videos, 0, True, "stop", 0, 0, unique_id="1")  # starts over from the widget value
-    assert res["result"][3] == "first"
-    # in / out times (set with the player) are turned into frames with the video's fps (10 here)
-    res = node.run("second.mp4 | in 0.5 | out 1.2", 0, False, "stop", 0, 0, unique_id="2")
-    assert res["result"][0].shape[0] == 7
+    assert frames.shape[0] == 4 and name == "second" and index == 1 and "last one" in res["ui"]["loaded"][0]
+    # After the last video the next run starts at the first again (no error, no index to reset).
+    assert node.run(videos, unique_id="1")["result"][4] == 0
+    # The button restarts the list half way.
+    restart_video_list("1")
+    assert node.run(videos, unique_id="1")["result"][4] == 0
+    # A changed list starts at the first video; another node has its own place in its list.
+    assert node.run(videos, unique_id="1")["result"][4] == 1
+    assert node.run(videos + "\n", unique_id="1")["result"][4] == 0
+    assert node.run(videos, unique_id="2")["result"][4] == 0
+
+
+def test_render_and_join_all_videos_end_to_end(out):
+    """What the button does: one run per video (loader -> save -> join), the last run writes the joined video.
+    Same-named videos in different folders, a trimmed clip, and a cancelled first attempt."""
+    pytest.importorskip("av")
+    pytest.importorskip("torch")
+    from promptgen.core.video import EncoderSettings, VideoWriter
+    from promptgen.core.video_join import probe_clip
+    from promptgen.nodes.video_join import PromptGenJoinVideos, PromptGenVideoList, restart_video_list
+
+    (out / "Shot010").mkdir()
+    (out / "Shot020").mkdir()
+    _clip(out / "Shot010" / "001.mp4", 24, 24)
+    _clip(out / "Shot020" / "001.mp4", 48, 24)
+    videos = f"{out / 'Shot010' / '001.mp4'}\n\"{out / 'Shot020' / '001.mp4'}\" | in 0:00.500 | out 0:01.500"
+    loader, join = PromptGenVideoList(), PromptGenJoinVideos()
+
+    def one_run():  # loader -> (depth, stereo) -> save -> join, like one queued ComfyUI run
+        frames, fps, audio, name, index, total = loader.run(videos, unique_id="1")["result"]
+        path = str(out / "sbs" / f"{name}_180_LR.mp4")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        rgb = (frames.numpy() * 255).astype(np.uint8)
+        settings = EncoderSettings(codec="libx264", preset="ultrafast", container="mp4")
+        with VideoWriter(path, rgb.shape[2], rgb.shape[1], fps, settings) as w:
+            w.write(rgb)
+        return join.run("sbs/joined", True, True, 192, False, clip_path=path, index=index, total=total,
+                        unique_id="9")["result"]
+
+    restart_video_list("1")
+    one_run()                      # first attempt, cancelled after one video
+    restart_video_list("1")        # button clicked again
+    first = one_run()
+    assert first[0] == "" and "Waiting" in first[1]
+    path, status = one_run()
+    assert path == str(out / "sbs" / "joined_00001_180_LR.mp4") and "Joined 2 clips" in status
+    assert float(probe_clip(path).duration) == pytest.approx(2.0)  # 1 s + the trimmed 1 s
+    assert sorted(os.listdir(out / "sbs")) == ["Shot010_001_180_LR.mp4", "Shot020_001_180_LR.mp4",
+                                               "joined_00001_180_LR.mp4"]
 
 
 def test_video_list_loader_reports_every_missing_file_up_front(out):
     from promptgen.nodes.video_join import PromptGenVideoList
 
     with pytest.raises(FileNotFoundError, match="2 video"):
-        PromptGenVideoList().run("nope.mp4\nalso_nope.mp4", 0, True, "stop")
+        PromptGenVideoList().run("nope.mp4\nalso_nope.mp4")
     with pytest.raises(ValueError, match="empty"):
-        PromptGenVideoList().run("# only a comment", 0, True, "stop")
+        PromptGenVideoList().run("# only a comment")
 
 
 def test_join_node_keeps_clips_when_the_prefix_changes_between_runs(out):
@@ -306,3 +347,9 @@ def test_join_node_joins_typed_files_right_away(out):
     assert float(probe_clip(res["result"][0]).duration) == pytest.approx(1.5)
     with pytest.raises(FileNotFoundError, match="1 file"):
         PromptGenJoinVideos().run("vr180/joined", True, False, 192, False, join_these_files="nope.mp4")
+
+
+def test_unique_names_for_videos_with_the_same_file_name(tmp_path):
+    text = "Shot010/001.mp4\nShot020/001.mp4\nShot010/002.mp4\nShot010/002.mp4\nother.mp4"
+    names = unique_names(parse_video_list(text, str(tmp_path)))
+    assert names == ["Shot010_001", "Shot020_001", "Shot010_002", "Shot010_002_2", "other"]

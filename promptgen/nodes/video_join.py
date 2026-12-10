@@ -11,47 +11,37 @@ import hashlib
 import os
 
 from ..comfy import VIDEO_CATEGORY, check_interrupted, log, output_dir
-from ..core.counting import batch_position, reset_counter, take_number
 from ..core.filenames import clean_name, display_path, unique_file_path
 from ..core.video import VideoStream, inject_vr180_metadata
-from ..core.video_join import SegmentList, join_videos, missing_files, parse_video_list, resolve_list_path
-from .batch import WHEN_DONE
-from .common import INT_MAX, AutoIncrementNode, auto_increment_input, frame_range_inputs
+from ..core.video_join import (SegmentList, join_videos, missing_files, parse_video_list, resolve_list_path,
+                               unique_names)
 from .video import PromptGenBatchVideo, _preview
 
 # ---- Video List Loader -----------------------------------------------------------------------
 
 
-def _skip_rest():
-    """An output value that makes ComfyUI skip the nodes after this one, without an error."""
-    try:
-        from comfy_execution.graph_utils import ExecutionBlocker
-    except ImportError:
-        try:
-            from comfy_execution.graph import ExecutionBlocker
-        except ImportError:  # outside ComfyUI (tests)
-            return None
-    return ExecutionBlocker(None)
+# Where each Video List Loader is in its list: {node id: {"list": signature of the list, "next": position}}.
+# In memory only: after a ComfyUI restart the list starts at the first video again.
+_progress: dict[str, dict] = {}
 
 
-def _file_stamp(path: str) -> str:
-    try:
-        st = os.stat(path)
-        return f"{st.st_mtime_ns}:{st.st_size}"
-    except OSError:
-        return "missing"
+def restart_video_list(node_id: str | None = None) -> None:
+    """Start a loader's list at the first video again (all loaders without node_id).
+    Called by the 'Render & join all videos' button before it queues the runs."""
+    if node_id is None:
+        _progress.clear()
+    else:
+        _progress.pop(str(node_id), None)
 
 
-class PromptGenVideoList(AutoIncrementNode):
+class PromptGenVideoList:
     DESCRIPTION = (
-        "Loads one video from a list you type, one video per line, in the order of the list. With auto_increment "
-        "on, each run loads the next video, so 'Queue all videos' processes the whole list one video per run "
-        "(only one video is in memory at a time). A line can also trim its video: 'path | start_frame | "
-        "max_frames'. Connect index and total to Join Videos to get one video at the end."
+        "Type your videos, one per line, in the order they should play, and click 'Render & join all videos'. "
+        "Each video goes through the workflow in its own run (only one video is in memory at a time), and Join "
+        "Videos combines the results after the last one. Use 'Trim…' to set where each video starts and ends."
     )
     CATEGORY = VIDEO_CATEGORY
     FUNCTION = "run"
-    KIND = "video_list"
     RETURN_TYPES = ("IMAGE", "FLOAT", "AUDIO", "STRING", "INT", "INT")
     RETURN_NAMES = ("frames", "fps", "audio", "name", "index", "total")
     OUTPUT_TOOLTIPS = ("All loaded frames.", "Frames per second; connect to the save node.",
@@ -67,30 +57,17 @@ class PromptGenVideoList(AutoIncrementNode):
                 "videos": ("STRING", {
                     "multiline": True, "default": "",
                     "tooltip": "One video per line, in the order they should play. A full path like "
-                               "D:\\clips\\beach.mp4 (quotes are fine), or a path inside ComfyUI's output folder. "
-                               "Optional trim: 'path | start_frame | max_frames'. Lines starting with # are "
-                               "skipped."}),
-                "index": ("INT", {"default": 0, "min": 0, "max": INT_MAX,
-                                  "tooltip": "Which line to load: 0 is the first video."}),
-                "auto_increment": auto_increment_input("On: every run loads the next video. Off: the same video "
-                                                       "every run."),
-                "when_done": (WHEN_DONE, {"default": "stop",
-                                          "tooltip": "After the last video: stop with a message, or start over "
-                                                     "at the first."}),
-                **frame_range_inputs("Load"),
+                               "D:\\clips\\beach.mp4 (quotes are fine), or a path inside ComfyUI's output "
+                               "folder. Lines starting with # are skipped. Trim with the Trim… button."}),
             },
-            "hidden": cls.HIDDEN,
+            "hidden": {"unique_id": "UNIQUE_ID"},
         }
 
     @classmethod
-    def fixed_fingerprint(cls, videos="", index=0, start_frame=0, max_frames=0, **kwargs):
-        try:
-            stamps = [_file_stamp(e.path) for e in parse_video_list(videos, output_dir())]
-        except ValueError as e:
-            stamps = [str(e)]
-        return f"{videos}|{index}|{start_frame}|{max_frames}|{stamps}"
+    def IS_CHANGED(cls, **kwargs):
+        return float("nan")  # every run loads the next video, so it must always run
 
-    def run(self, videos, index, auto_increment, when_done, start_frame=0, max_frames=0, unique_id=None):
+    def run(self, videos, unique_id=None, **_old_widgets):
         entries = parse_video_list(videos, output_dir())
         total = len(entries)
         if total == 0:
@@ -99,24 +76,26 @@ class PromptGenVideoList(AutoIncrementNode):
         if missing:  # checked on every run, so a typo shows up before hours of work, not at the end
             raise FileNotFoundError(f"{len(missing)} video(s) in the list not found:\n" + "\n".join(missing))
 
-        index = take_number((self.KIND, unique_id), index, auto_increment)
-        try:
-            position, next_index = batch_position(index, total, when_done)
-        except RuntimeError:
-            # Not an error: the list is done. The nodes after this one are skipped and the index goes back to 0.
-            status = f"All {total} videos are done. Index is back at 0: queue again to start over."
-            log.info("Video List Loader: %s", status)
-            reset_counter((self.KIND, unique_id))
-            return {"ui": {"reset_number": [0], "loaded": [status], "done": [True]},
-                    "result": tuple(_skip_rest() for _ in self.RETURN_TYPES)}
+        # The next video of the list. A changed list, or one that was finished, starts at the first video.
+        key = str(unique_id)
+        signature = hashlib.sha1(str(videos).encode("utf-8")).hexdigest()
+        state = _progress.get(key)
+        if state is None or state["list"] != signature or state["next"] >= total:
+            state = _progress[key] = {"list": signature, "next": 0}
+        position = state["next"]
+        state["next"] += 1
+
         entry = entries[position]
         fps = VideoStream(entry.path).fps if entry.has_times else 1.0
-        first, count = entry.frame_range(fps, start_frame, max_frames)
+        first, count = entry.frame_range(fps)
         frames, fps, audio = PromptGenBatchVideo().load(entry.path, first, count)
+        status = f"{position + 1}/{total}: {os.path.basename(entry.path)}"
+        if position == total - 1:
+            status += " (the last one: Join Videos combines them after this run)"
+        log.info("Video List Loader: %s", status)
         return {
-            "ui": {"next_number": [next_index if auto_increment else index],
-                   "loaded": [f"{position + 1}/{total}: {os.path.basename(entry.path)}"]},
-            "result": (frames, fps, audio, entry.name, position, total),
+            "ui": {"loaded": [status]},
+            "result": (frames, fps, audio, unique_names(entries)[position], position, total),
         }
 
 

@@ -30,21 +30,12 @@ async function renderAll(node, { list, title, noun }) {
         notify("warn", title, "Type one video path per line first.");
         return;
     }
-    const set = (name, value) => {
-        const widget = getWidget(node, name);
-        if (widget && widget.value !== value) {
-            widget.value = value;
-            widget.callback?.(value);
-        }
-    };
-    set("index", 0);
-    set("auto_increment", true);
-    set("when_done", "stop");
-    // Let the backend forget where it counted to, so the first run really loads the first video.
+    // Start the list at the first video, then queue one run per video.
     try {
-        await api.fetchApi(`/promptgen/reset_counter?kind=video_list&node=${encodeURIComponent(String(node.id))}`);
+        await api.fetchApi(`/promptgen/video_list/start?node=${encodeURIComponent(String(node.id))}`);
     } catch (e) {
-        console.warn("[PromptGen] reset_counter", e);
+        notify("error", title, `Couldn't reach ComfyUI: ${e?.message ?? e}`);
+        return;
     }
     notify("info", title, `Rendering ${total} ${noun}, one run each. They are joined after the last one.`);
     await app.queuePrompt(0, total);

@@ -143,6 +143,30 @@ def parse_video_list(text: str, output_dir: str | None) -> list[ListEntry]:
     return entries
 
 
+def unique_names(entries: list[ListEntry]) -> list[str]:
+    """A name for each entry's output file, different for every line of the list.
+
+    Videos with the same file name in different folders (Shot010/001.mp4, Shot020/001.mp4) get their folder
+    name in front (Shot010_001, Shot020_001), so their clips don't end up as 001 and 001_2. The same video
+    listed twice gets _2, _3 ...
+    """
+    counts: dict[str, int] = {}
+    for e in entries:
+        counts[e.name.lower()] = counts.get(e.name.lower(), 0) + 1
+    names, used = [], set()
+    for e in entries:
+        name = e.name
+        if counts[name.lower()] > 1:
+            folder = os.path.basename(os.path.dirname(os.path.abspath(e.path)))
+            name = f"{folder}_{name}" if folder else name
+        base, n = name, 2
+        while name.lower() in used:
+            name, n = f"{base}_{n}", n + 1
+        used.add(name.lower())
+        names.append(name)
+    return names
+
+
 def missing_files(entries: list[ListEntry]) -> list[str]:
     return [e.path for e in entries if not os.path.isfile(e.path)]
 
