@@ -8,6 +8,7 @@ On the run of the last clip, Join Videos glues all the clips together into one v
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 
 from ..comfy import VIDEO_CATEGORY, check_interrupted, log, output_dir
@@ -32,6 +33,20 @@ def restart_video_list(node_id: str | None = None) -> None:
         _progress.clear()
     else:
         _progress.pop(str(node_id), None)
+
+
+def _job_index(job: str, total: int) -> int | None:
+    """The video number the button stamped on this run, or None for a plain Run."""
+    if not str(job or "").strip():
+        return None
+    try:
+        index = int(json.loads(job)["index"])
+    except (ValueError, KeyError, TypeError) as e:
+        raise ValueError(f"Bad job from the Render & join button: {job!r}") from e
+    if not 0 <= index < total:
+        raise ValueError(f"Video {index + 1} was queued, but the list now has {total} video(s). "
+                         "Click Render & join all videos again.")
+    return index
 
 
 class PromptGenVideoList:
@@ -60,6 +75,11 @@ class PromptGenVideoList:
                                "D:\\clips\\beach.mp4 (quotes are fine), or a path inside ComfyUI's output "
                                "folder. Lines starting with # are skipped. Trim with the Trim… button."}),
             },
+            "optional": {
+                # Filled in by the 'Render & join all videos' button for each queued run (hidden on the node):
+                # {"batch": "...", "index": n}. Empty for a plain Run, which takes the next video.
+                "job": ("STRING", {"default": ""}),
+            },
             "hidden": {"unique_id": "UNIQUE_ID"},
         }
 
@@ -67,7 +87,7 @@ class PromptGenVideoList:
     def IS_CHANGED(cls, **kwargs):
         return float("nan")  # every run loads the next video, so it must always run
 
-    def run(self, videos, unique_id=None, **_old_widgets):
+    def run(self, videos, job="", unique_id=None, **_old_widgets):
         entries = parse_video_list(videos, output_dir())
         total = len(entries)
         if total == 0:
@@ -76,14 +96,16 @@ class PromptGenVideoList:
         if missing:  # checked on every run, so a typo shows up before hours of work, not at the end
             raise FileNotFoundError(f"{len(missing)} video(s) in the list not found:\n" + "\n".join(missing))
 
-        # The next video of the list. A changed list, or one that was finished, starts at the first video.
-        key = str(unique_id)
-        signature = hashlib.sha1(str(videos).encode("utf-8")).hexdigest()
-        state = _progress.get(key)
-        if state is None or state["list"] != signature or state["next"] >= total:
-            state = _progress[key] = {"list": signature, "next": 0}
-        position = state["next"]
-        state["next"] += 1
+        position = _job_index(job, total)
+        if position is None:
+            # A plain Run: the next video of the list. A changed or finished list starts at the first video.
+            key = str(unique_id)
+            signature = hashlib.sha1(str(videos).encode("utf-8")).hexdigest()
+            state = _progress.get(key)
+            if state is None or state["list"] != signature or state["next"] >= total:
+                state = _progress[key] = {"list": signature, "next": 0}
+            position = state["next"]
+            state["next"] += 1
 
         entry = entries[position]
         fps = VideoStream(entry.path).fps if entry.has_times else 1.0
@@ -149,6 +171,9 @@ class PromptGenJoinVideos:
                                          "tooltip": "The path output of Save VR180 Video (the clip of this run)."}),
                 "index": ("INT", {"forceInput": True, "tooltip": "index from the Video List Loader."}),
                 "total": ("INT", {"forceInput": True, "tooltip": "total from the Video List Loader."}),
+                # Filled in by the 'Render & join all videos' button (hidden on the node): every click is its own
+                # batch, so several batches can wait in the queue and each is joined into its own video.
+                "batch": ("STRING", {"default": ""}),
                 "join_these_files": ("STRING", {
                     "multiline": True, "default": "",
                     "tooltip": "Optional: clips you already have, one path per line, in order. When this has any "
@@ -159,7 +184,8 @@ class PromptGenJoinVideos:
         }
 
     def run(self, filename_prefix, add_180_LR_suffix, write_vr180_metadata, audio_bitrate_kbps,
-            delete_clips_after_join, clip_path=None, index=None, total=None, join_these_files="", unique_id=None):
+            delete_clips_after_join, clip_path=None, index=None, total=None, join_these_files="", batch="",
+            unique_id=None):
         out = output_dir() or os.getcwd()
         listed = [resolve_list_path(line, out) for line in str(join_these_files or "").splitlines()
                   if line.strip() and not line.strip().startswith("#")]
@@ -177,7 +203,8 @@ class PromptGenJoinVideos:
             if not clip_path or not os.path.isfile(clip_path):
                 raise FileNotFoundError(f"Clip not found: {clip_path!r}. Connect the path output of the save node.")
             # One list per Join Videos node, so changing filename_prefix between runs doesn't lose clips.
-            key = f"node_{unique_id}" if unique_id is not None else filename_prefix
+            key = (f"batch_{batch}" if batch else f"node_{unique_id}" if unique_id is not None
+                   else filename_prefix)
             segments = SegmentList.load(segment_list_file(key, out))
             segments.add(int(index), int(total), os.path.abspath(clip_path))
             segments.save()
@@ -206,7 +233,12 @@ class PromptGenJoinVideos:
             segments.segments = {}
             status += " and deleted the single clips"
         segments.joined = path
-        if not listed:
+        if batch and not listed:
+            try:  # a batch is done for good: forget its list
+                os.remove(segments.file)
+            except OSError:
+                pass
+        elif not listed:
             segments.save()
         log.info("Join Videos: %s", status)
         ui = _preview(path)

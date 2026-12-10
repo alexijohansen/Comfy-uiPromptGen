@@ -353,3 +353,49 @@ def test_unique_names_for_videos_with_the_same_file_name(tmp_path):
     text = "Shot010/001.mp4\nShot020/001.mp4\nShot010/002.mp4\nShot010/002.mp4\nother.mp4"
     names = unique_names(parse_video_list(text, str(tmp_path)))
     assert names == ["Shot010_001", "Shot020_001", "Shot010_002", "Shot010_002_2", "other"]
+
+
+def test_several_render_and_join_batches_in_the_queue(out):
+    """Each click of the button is one batch: its runs carry the batch and the video number, and the settings of
+    that moment (here the prefix). Batches waiting in the queue each get their own joined video, even if their
+    runs were mixed, and a plain Run in between doesn't disturb them."""
+    pytest.importorskip("av")
+    pytest.importorskip("torch")
+    from promptgen.core.video import EncoderSettings, VideoWriter
+    from promptgen.nodes.video_join import PromptGenJoinVideos, PromptGenVideoList
+
+    (out / "Shot010").mkdir()
+    (out / "Shot020").mkdir()
+    _clip(out / "Shot010" / "001.mp4", 24, 24)
+    _clip(out / "Shot020" / "001.mp4", 48, 24)
+    videos = f"{out / 'Shot010' / '001.mp4'}\n{out / 'Shot020' / '001.mp4'}"
+    loader, join = PromptGenVideoList(), PromptGenJoinVideos()
+
+    def run(batch, index, prefix):
+        job = json.dumps({"batch": batch, "index": index}) if batch else ""
+        frames, fps, _, name, i, total = loader.run(videos, job=job, unique_id="1")["result"]
+        path = str(out / prefix / f"{name}.mp4")
+        n = 2
+        while os.path.exists(path):  # like ComfyUI's save nodes: never overwrite
+            path, n = str(out / prefix / f"{name}_{n}.mp4"), n + 1
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        rgb = (frames.numpy() * 255).astype(np.uint8)
+        with VideoWriter(path, rgb.shape[2], rgb.shape[1], fps,
+                         EncoderSettings(codec="libx264", preset="ultrafast", container="mp4")) as w:
+            w.write(rgb)
+        return join.run(f"{prefix}/joined", False, False, 192, False, clip_path=path, index=i, total=total,
+                        batch=batch or "", unique_id="9")["result"]
+
+    results = [run("A", 0, "s01"), run("B", 0, "s03"), run(None, 0, "plain"), run("A", 1, "s01"),
+               run("B", 1, "s03")]
+    assert [r[0] != "" for r in results] == [False, False, False, True, True]
+    assert results[3][0] == str(out / "s01" / "joined_00001.mp4")
+    assert results[4][0] == str(out / "s03" / "joined_00001.mp4")
+    # Same batch settings queued twice: two joined videos, the clips get _2 names and are still found.
+    for batch in ("C", "D"):
+        run(batch, 0, "s03")
+        last = run(batch, 1, "s03")
+    assert last[0] == str(out / "s03" / "joined_00003.mp4") and "Joined 2 clips" in last[1]
+    assert not [f for f in os.listdir(out / ".promptgen_join") if f.startswith("batch_")]
+    with pytest.raises(ValueError, match="list now has 2"):
+        loader.run(videos, job=json.dumps({"batch": "E", "index": 5}), unique_id="1")

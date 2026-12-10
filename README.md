@@ -438,7 +438,7 @@ Each line is a full path (quotes from Windows' *Copy as path* are fine) or a pat
 
 The outputs are `frames`, `fps`, `audio`, `name`, `index` (the line, from 0) and `total` (the number of videos in the list). Connect `index` and `total` to Join Videos. When two videos in the list have the same file name (for example `Shot010\001.mp4` and `Shot020\001.mp4`), `name` gets the folder in front (`Shot010_001`, `Shot020_001`), so the saved clips don't end up as `001` and `001_2`.
 
-**▶ Render & join all videos button:** starts at the first video and queues one run per video. ComfyUI's own Run button also works: each Run loads the next video, and after the last one it starts at the first again. If you cancel half way, click the button again to start over.
+**▶ Render & join all videos button:** queues one run per video, all with the settings the workflow has at the moment you click. Each click is its own batch, so you can queue several back to back without waiting, for example the same shots at strength 0.1, then change it to 0.3 and click again. Each batch is joined into its own video (with the same prefix you get `joined_00001`, `joined_00002`, ...). ComfyUI's own Run button also works: each Run loads the next video of the list.
 
 ### PromptGen Join Videos
 
@@ -446,7 +446,7 @@ Put it after Save VR180 Video. On every run it remembers the clip that was just 
 
 Joining is fast and loses no quality: the picture of each clip is copied as it is, not encoded again. Only the sound is re-encoded into one track (AAC, or the clip's lossless codec if you saved with ALAC/FLAC/PCM). A clip without sound gets silence, so picture and sound stay in step. The clips may have different frame rates, but they must have the same resolution, codec and pixel format, which they do when they come from the same Save VR180 Video node.
 
-The list of clips is kept in a small file in `output/.promptgen_join/` (one per Join Videos node), so it survives a ComfyUI restart half way, and you can change `filename_prefix` between runs without losing clips. Index 0 starts a new joined video. If a clip went wrong, fix it and click **▶ Render & join all videos** again.
+The list of clips is kept in a small file in `output/.promptgen_join/` (one per Join Videos node), so it survives a ComfyUI restart half way, and you can change `filename_prefix` between runs without losing clips. Each click of **▶ Render & join all videos** is its own batch and gets its own joined video. If a clip went wrong, fix it and click the button again.
 
 | Input | Type | Description |
 |---|---|---|

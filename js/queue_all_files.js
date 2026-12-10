@@ -24,21 +24,44 @@ function countLines(text) {
         .filter((line) => line && !line.startsWith("#")).length;
 }
 
+// One click = one batch: the workflow is read now (so later changes to strength, prefix ... don't affect it) and
+// queued once per video, each run stamped with the batch and its video number. Join Videos joins each batch on its
+// own, so several batches can wait in the queue.
 async function renderAll(node, { list, title, noun }) {
     const total = countLines(getWidget(node, list)?.value);
     if (!total) {
         notify("warn", title, "Type one video path per line first.");
         return;
     }
-    // Start the list at the first video, then queue one run per video.
+    let prompt;
     try {
-        await api.fetchApi(`/promptgen/video_list/start?node=${encodeURIComponent(String(node.id))}`);
+        prompt = await app.graphToPrompt();
     } catch (e) {
-        notify("error", title, `Couldn't reach ComfyUI: ${e?.message ?? e}`);
+        notify("error", title, String(e?.message ?? e));
         return;
     }
-    notify("info", title, `Rendering ${total} ${noun}, one run each. They are joined after the last one.`);
-    await app.queuePrompt(0, total);
+    const id = String(node.id);
+    const isMe = ([key, n]) => n?.class_type === NODES.videoList && (key === id || key.endsWith(`:${id}`));
+    const loaderKey = Object.entries(prompt.output).find(isMe)?.[0];
+    if (!loaderKey) {
+        notify("warn", title, "This loader is bypassed or muted.");
+        return;
+    }
+    const batch = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const joins = Object.entries(prompt.output).filter(([, n]) => n?.class_type === NODES.joinVideos);
+    for (let index = 0; index < total; index++) {
+        const output = structuredClone(prompt.output);
+        output[loaderKey].inputs.job = JSON.stringify({ batch, index });
+        for (const [key] of joins) output[key].inputs.batch = batch;
+        try {
+            await api.queuePrompt(0, { output, workflow: prompt.workflow });
+        } catch (e) {
+            const detail = e?.response?.error?.message ?? e?.message ?? String(e);
+            notify("error", title, `Queueing video ${index + 1} failed: ${detail}`);
+            return;
+        }
+    }
+    notify("info", title, `Queued ${total} ${noun} (one run each). They are joined into one video after the last.`);
 }
 
 async function queueAll(node, { kind, list, title, noun }) {
@@ -65,12 +88,26 @@ async function queueAll(node, { kind, list, title, noun }) {
     await app.queuePrompt(0, remaining);
 }
 
+// Inputs only the button fills in: not shown on the node and not saved with the workflow.
+function hideInput(node, name) {
+    node.widgets = node.widgets?.filter((w) => w.name !== name);
+    const slot = node.inputs?.findIndex((i) => i.name === name) ?? -1;
+    if (slot >= 0) node.removeInput(slot);
+}
+
 app.registerExtension({
     name: "promptgen.queueAllFiles",
     async beforeRegisterNodeDef(nodeType, nodeData) {
+        if (nodeData.name === NODES.joinVideos) {
+            chain(nodeType, "onNodeCreated", function () {
+                hideInput(this, "batch");
+            });
+            return;
+        }
         const button = BUTTONS[nodeData.name];
         if (!button) return;
         chain(nodeType, "onNodeCreated", function () {
+            if (button.fromStart) hideInput(this, "job");
             const widget = this.addWidget("button", button.title, null, () => (button.fromStart ? renderAll : queueAll)(this, button));
             widget.serialize = false; // keeps the saved widget values unchanged
         });
