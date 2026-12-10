@@ -12,6 +12,7 @@ from .nodes.random_float import PromptGenRandomFloat
 from .nodes.settings import PromptGenGetSetting, PromptGenLoadSettings, PromptGenSaveSettings
 from .nodes.video import (PromptGenBatchVideo, PromptGenSaveVideoHQ, PromptGenSaveVR180, PromptGenSaveVR180Image,
                           PromptGenVR180, PromptGenVR180Settings, PromptGenVR180Stereo)
+from .nodes.video_join import PromptGenJoinVideos, PromptGenVideoList
 from .nodes.vr180_flat import PromptGenBatchVR180ToFlat, PromptGenVR180ToFlat
 from .nodes.text import PromptGenLineList, PromptGenShowText, PromptGenTemplate
 
@@ -28,6 +29,8 @@ _NODES = {
     "PromptGenLoadSettings": (PromptGenLoadSettings, "PromptGen Load Settings"),
     "PromptGenGetSetting": (PromptGenGetSetting, "PromptGen Get Setting"),
     "PromptGenBatchVideo": (PromptGenBatchVideo, "PromptGen Batch Video Loader"),
+    "PromptGenVideoList": (PromptGenVideoList, "PromptGen Video List Loader"),
+    "PromptGenJoinVideos": (PromptGenJoinVideos, "PromptGen Join Videos"),
     "PromptGenVR180": (PromptGenVR180, "PromptGen Depth to VR180 Stereo"),
     "PromptGenVR180Settings": (PromptGenVR180Settings, "PromptGen VR180 Advanced Settings"),
     "PromptGenVR180Stereo": (PromptGenVR180Stereo, "PromptGen Depth to VR180 Stereo (old, all settings)"),

@@ -1,5 +1,5 @@
-// Batch Text / Image / Video Loader and Load Settings: "Queue all files" / "images" / "videos" button. Counts the files left
-// in the folder (from index to the end) and queues that many runs.
+// Batch Text / Image / Video Loader, Video List Loader and Load Settings: "Queue all files" / "images" / "videos"
+// button. Counts the files left in the folder or list (from index to the end) and queues that many runs.
 import { app } from "../../scripts/app.js";
 import { NODES, chain, countFiles, getWidget, notify } from "./common.js";
 
@@ -10,9 +10,18 @@ const BUTTONS = {
     [NODES.batchVideo]: { kind: "videos", title: "Queue all videos", noun: "videos" },
     [NODES.batchVR180ToFlat]: { kind: "videos", title: "Queue all videos", noun: "videos" },
     [NODES.loadSettings]: { kind: "settings", title: "Queue all settings files", noun: "files" },
+    // counts the lines of its list instead of a folder (same rules as parse_video_list in promptgen/core/video_join.py)
+    [NODES.videoList]: { list: "videos", title: "Queue all videos", noun: "videos" },
 };
 
-async function queueAll(node, { kind, title, noun }) {
+function countLines(text) {
+    return String(text ?? "")
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith("#")).length;
+}
+
+async function queueAll(node, { kind, list, title, noun }) {
     if (getWidget(node, "auto_increment")?.value === false) {
         notify("warn", title, `Turn auto_increment on first, or every run loads the same ${noun.slice(0, -1)}.`);
         return;
@@ -20,7 +29,9 @@ async function queueAll(node, { kind, title, noun }) {
     const index = Number(getWidget(node, "index")?.value ?? 0);
     let total;
     try {
-        total = await countFiles(getWidget(node, "folder")?.value ?? "", kind);
+        total = list
+            ? countLines(getWidget(node, list)?.value)
+            : await countFiles(getWidget(node, "folder")?.value ?? "", kind);
     } catch (e) {
         notify("error", title, String(e.message ?? e));
         return;

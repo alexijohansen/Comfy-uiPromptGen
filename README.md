@@ -18,6 +18,8 @@ All nodes are in the **PromptGen** category of the node menu, the video nodes in
 | [PromptGen Load Settings](#promptgen-load-settings) | Loads a saved settings `.json` back: prompts, seed, steps, cfg, sampler, scheduler, size, one file or the whole folder |
 | [PromptGen Get Setting](#promptgen-get-setting) | Reads any one value from a settings `.json` by key, for example `loras.0.name` |
 | [PromptGen Batch Video Loader](#promptgen-batch-video-loader) | Loads the next video (frames, fps, audio) from a folder on every run |
+| [PromptGen Video List Loader](#promptgen-video-list-loader) | Loads the next video from a list you type (one path per line) on every run, with a player to set in/out points |
+| [PromptGen Join Videos](#promptgen-join-videos) | Collects the clip saved on each run and joins them all into one video after the last one |
 | [PromptGen Depth to VR180 Stereo](#promptgen-depth-to-vr180-stereo) | Turns a mono video plus depth into 180° side-by-side stereo |
 | [PromptGen VR180 Advanced Settings](#promptgen-vr180-advanced-settings) | Optional: the stereo settings you rarely need |
 | [PromptGen Save VR180 Video](#promptgen-save-vr180-video) | Renders and saves the stereo video as `<name>_180_LR.mp4` with audio and VR180 metadata |
@@ -419,6 +421,58 @@ Supported files: `.mp4`, `.mov`, `.mkv`, `.webm`, `.avi` and `.m4v`, directly in
 
 **Memory:** ComfyUI keeps frames as float images, so every frame of a 1280 pixel tall 16:9 video takes about 35 MB of RAM (plus about 12 MB for its depth map). A 20 second clip at 30 fps is about 600 frames, or roughly 28 GB. For longer videos, set `max_frames` (and `start_frame`) to do the video in parts.
 
+### PromptGen Video List Loader
+
+Like the Batch Video Loader, but instead of a folder you type the videos, one per line, in the order you want them. The videos can be in different folders. Each run loads the next one, so with **Queue all videos** every video gets its own run and only one video is in memory at a time. Use it with [Join Videos](#promptgen-join-videos) to turn several videos into one.
+
+```
+D:\clips\intro.mp4
+"D:\holiday\day 2\beach.mov"
+D:\holiday\day 3\boat.mp4 | 120 | 300
+# D:\clips\not_this_one.mp4
+```
+
+**Player and in/out points:** under the list is a player. Pick a clip in the drop-down, play it, step with the `◀ 1` / `1 ▶` (one frame) and `1 s` buttons, and click **Set in** and **Set out** where the clip should start and end. The buttons write the times into that clip's line, for example `D:\clips\intro.mp4 | in 0:03.200 | out 0:41.000`, so they are saved with the workflow and you can also type or change them by hand (seconds like `41` or `m:ss.mmm`). The frame at `out` is not included. **Play in→out** plays just the part that will be used, and **Clear** goes back to the whole clip. The browser plays H.264 MP4, MOV and WebM files; many browsers can't play H.265, MKV or AVI, but the loader still reads them, so type the times for those. The player only reads files: it streams the listed video from ComfyUI's server, and only video files.
+
+Each line is a full path (quotes from Windows' *Copy as path* are fine) or a path inside ComfyUI's `output` folder. Add `| start_frame | max_frames` to use only part of a video: the third line above starts at frame 120 and takes 300 frames. Leave a number empty (`path | | 300`) to use the node's own value. `in` / `out` times win over these frame numbers. Lines starting with `#` are skipped. Every file in the list is checked on every run, so a typo stops the first run instead of the last.
+
+| Input | Type | Description |
+|---|---|---|
+| `videos` | STRING | The list, one video per line. |
+| `index` | INT | Which line to load. `0` is the first video (comment lines don't count). |
+| `auto_increment` | BOOLEAN | On (the default): `index` goes up by 1 on every run. |
+| `when_done` | list | **stop** or **start over** after the last video. |
+| `start_frame`, `max_frames` | INT | For the lines that don't set their own. `max_frames` 0 loads the whole video. |
+
+The outputs are the same as the Batch Video Loader's: `frames`, `fps`, `audio`, `name`, `index` (the line, from 0) and `total` (the number of videos in the list). Connect `index` and `total` to Join Videos.
+
+**Queue all videos button:** counts the videos in the list from `index` on and queues that many runs.
+
+### PromptGen Join Videos
+
+Put it after Save VR180 Video. On every run it remembers the clip that was just saved. On the run of the last clip (`index` = `total` - 1) it joins all of them, in list order, into one video such as `output/vr180/joined_00001_180_LR.mp4`, and shows it on the node.
+
+Joining is fast and loses no quality: the picture of each clip is copied as it is, not encoded again. Only the sound is re-encoded into one track (AAC, or the clip's lossless codec if you saved with ALAC/FLAC/PCM). A clip without sound gets silence, so picture and sound stay in step. The clips may have different frame rates, but they must have the same resolution, codec and pixel format, which they do when they come from the same Save VR180 Video node.
+
+The list of clips is kept in a small file in `output/.promptgen_join/`, so it survives a ComfyUI restart half way. Index 0 starts a new joined video. To redo one clip, set the loader's `index` to that clip with `auto_increment` off and queue once: the new clip replaces the old one and the joined video is made again (as a new file).
+
+| Input | Type | Description |
+|---|---|---|
+| `clip_path` | STRING | Connect Save VR180 Video's `path`. |
+| `index`, `total` | INT | Connect the Video List Loader's `index` and `total`. |
+| `filename_prefix` | STRING | Folder and/or prefix of the joined video. Default `vr180/joined`. Each prefix keeps its own list of clips, so two workflows with different prefixes don't mix. |
+| `add_180_LR_suffix` | BOOLEAN | Add `_180_LR` to the file name. Default on. |
+| `write_vr180_metadata` | BOOLEAN | Write the VR180 metadata into the joined MP4/MOV. Default on. |
+| `audio_bitrate_kbps` | INT | For AAC / Opus sound. Default 320. |
+| `delete_clips_after_join` | BOOLEAN | Delete the single clips once the joined video is written. Default off, so a clip can still be redone. |
+
+| Output | Type | Description |
+|---|---|---|
+| `path` | STRING | Full path of the joined video. Empty on the runs before the last clip. |
+| `status` | STRING | What happened, for example `Waiting for clip(s) 2, 3` or `Joined 4 clips (83.2 s) into vr180/joined_00001_180_LR.mp4`. |
+
+It also works after other save nodes that output a path, and with the Batch Video Loader instead of the list (its `index` and `total` work the same way).
+
 ### PromptGen Depth to VR180 Stereo
 
 Turns a mono video or photo plus a depth map into 180° side-by-side stereo, left eye on the left (VR180 LR). Connect its `stereo` output to **Save VR180 Video**, or for a photo to **Save VR180 Image**. Hover over any setting in ComfyUI to see what it does.
@@ -768,6 +822,21 @@ Batch Video Loader ── frames ──► Run Depth Anything 3 ◄── Load D
 5. Adjust if needed: things look too big or too small, change `fov_scale`. The 3D is too strong or too weak, change `strength`. For artifacts, see [Finding artifacts](#finding-artifacts).
 6. Set `max_frames` back to 0 and click **Queue all videos** on the loader. Every video in the folder becomes a `<name>_180_LR.mp4` in `output/vr180/`.
 
+### Several videos into one VR180 video
+
+Load [`workflows/mono_to_vr180_sbs_combined.json`](workflows/mono_to_vr180_sbs_combined.json). It is the workflow above with a [Video List Loader](#promptgen-video-list-loader) instead of the Batch Video Loader, and a [Join Videos](#promptgen-join-videos) node after the save node:
+
+```
+Video List Loader ── frames ──► ... ──► Depth to VR180 Stereo ── stereo ──► Save VR180 Video ── path ──┐
+     │  └── index, total ─────────────────────────────────────────────────────────────────────────► Join Videos ──► output/vr180/joined_00001_180_LR.mp4
+```
+
+1. Type your videos into the loader, one per line, in the order they should play. To cut the start or end of a clip, pick it in the player under the list and use **Set in** / **Set out**.
+2. Test the look as in the steps above: `auto_increment` off, `max_frames` about 30, queue once. Join Videos joins nothing yet unless the list has only one video.
+3. Set `index` to 0, `auto_increment` on, `max_frames` back to 0, and click **Queue all videos**. Each run makes one clip in `output/vr180/clips/`; the last run joins them into one video in `output/vr180/`.
+
+Every video is rendered with the same settings, so they fit together. Each run only holds one video in memory, so a long edit needs no more memory than its longest clip.
+
 
 ### Finding artifacts
 
@@ -873,6 +942,8 @@ Batch Text Loader (folder "promptgen/after") ── text ──► CLIP Text Enc
 ### 3. Turn a folder of mono videos into VR180 videos
 
 [`workflows/mono_to_vr180_sbs.json`](workflows/mono_to_vr180_sbs.json). See [Making VR180 videos from mono videos](#making-vr180-videos-from-mono-videos).
+
+To turn a list of videos into **one** VR180 video, use [`workflows/mono_to_vr180_sbs_combined.json`](workflows/mono_to_vr180_sbs_combined.json). See [Several videos into one VR180 video](#several-videos-into-one-vr180-video).
 
 ### 4. Save a video at high quality
 

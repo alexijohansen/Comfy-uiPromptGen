@@ -24,6 +24,7 @@ def test_all_nodes_registered_with_stable_ids():
         "PromptGenVR180Settings", "PromptGenSaveVR180", "PromptGenSaveVideoHQ",
         "PromptGenSaveVR180Image", "PromptGenVR180ToFlat", "PromptGenBatchVR180ToFlat",
         "PromptGenPairedFilenames", "PromptGenLoadTextFile", "PromptGenLoadImageFile",
+        "PromptGenVideoList", "PromptGenJoinVideos",
         "PromptGenLoadSettings", "PromptGenGetSetting",
         "PromptGenCropForVideo", "PromptGenCompositeFrames",
         "PromptGenTrapeziumWarp", "PromptGenColorKey", "PromptGenCompositeImage", "PromptGenRefineMask",

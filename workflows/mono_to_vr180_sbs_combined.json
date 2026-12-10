@@ -1,0 +1,596 @@
+{
+ "last_node_id": 9,
+ "last_link_id": 14,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "PromptGenVideoList",
+   "pos": [
+    40,
+    120
+   ],
+   "size": [
+    400,
+    330
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "frames",
+     "type": "IMAGE",
+     "links": [
+      1,
+      3
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "fps",
+     "type": "FLOAT",
+     "links": [
+      8
+     ],
+     "slot_index": 1
+    },
+    {
+     "name": "audio",
+     "type": "AUDIO",
+     "links": [
+      9
+     ],
+     "slot_index": 2
+    },
+    {
+     "name": "name",
+     "type": "STRING",
+     "links": [
+      10
+     ],
+     "slot_index": 3
+    },
+    {
+     "name": "index",
+     "type": "INT",
+     "links": [
+      12
+     ],
+     "slot_index": 4
+    },
+    {
+     "name": "total",
+     "type": "INT",
+     "links": [
+      13
+     ],
+     "slot_index": 5
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PromptGenVideoList"
+   },
+   "widgets_values": [
+    "D:\\clips\\first.mp4\nD:\\clips\\second.mp4 | 0 | 300\n# D:\\clips\\skipped.mp4",
+    0,
+    true,
+    "stop",
+    0,
+    0
+   ],
+   "title": "Video List Loader (one video per line)"
+  },
+  {
+   "id": 2,
+   "type": "LoadDA3Model",
+   "pos": [
+    40,
+    450
+   ],
+   "size": [
+    330,
+    90
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "DA3_MODEL",
+     "type": "DA3_MODEL",
+     "links": [
+      2
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadDA3Model"
+   },
+   "widgets_values": [
+    "depth_anything_3_metric_large.safetensors",
+    "default"
+   ]
+  },
+  {
+   "id": 3,
+   "type": "DA3Inference",
+   "pos": [
+    420,
+    380
+   ],
+   "size": [
+    320,
+    130
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "da3_model",
+     "type": "DA3_MODEL",
+     "link": 2
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 1
+    }
+   ],
+   "outputs": [
+    {
+     "name": "da3_geometry",
+     "type": "DA3_GEOMETRY",
+     "links": [
+      4
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "DA3Inference"
+   },
+   "widgets_values": [
+    504,
+    "upper_bound_resize",
+    "mono"
+   ]
+  },
+  {
+   "id": 8,
+   "type": "PromptGenVR180Settings",
+   "pos": [
+    420,
+    600
+   ],
+   "size": [
+    330,
+    560
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "advanced",
+     "type": "VR180_SETTINGS",
+     "links": [
+      5
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PromptGenVR180Settings"
+   },
+   "widgets_values": [
+    64.0,
+    1.0,
+    0.0,
+    "35 mm equivalent / full frame (36 mm)",
+    1.0,
+    2880,
+    0.3,
+    0.5,
+    0.5,
+    30.0,
+    3.0,
+    504,
+    2.0,
+    0.0,
+    0.0,
+    true,
+    1.0,
+    "ray march (recommended)",
+    3,
+    2
+   ],
+   "title": "VR180 Advanced Settings (optional)"
+  },
+  {
+   "id": 4,
+   "type": "PromptGenVR180",
+   "pos": [
+    790,
+    120
+   ],
+   "size": [
+    360,
+    330
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 3
+    },
+    {
+     "name": "da3_geometry",
+     "type": "DA3_GEOMETRY",
+     "link": 4
+    },
+    {
+     "name": "depth",
+     "type": "IMAGE",
+     "link": null
+    },
+    {
+     "name": "advanced",
+     "type": "VR180_SETTINGS",
+     "link": 5
+    }
+   ],
+   "outputs": [
+    {
+     "name": "stereo",
+     "type": "VR180_STEREO",
+     "links": [
+      6
+     ],
+     "slot_index": 0
+    },
+    {
+     "name": "preview",
+     "type": "IMAGE",
+     "links": [
+      11
+     ],
+     "slot_index": 1
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 2
+    },
+    {
+     "name": "debug",
+     "type": "IMAGE",
+     "links": [
+      7
+     ],
+     "slot_index": 3
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PromptGenVR180"
+   },
+   "widgets_values": [
+    "DA3 Metric-Large raw",
+    "5760x2880 (2880 per eye)",
+    65.0,
+    1.0,
+    0.0,
+    "anaglyph (red/cyan)",
+    0,
+    "none (shift both eyes)"
+   ]
+  },
+  {
+   "id": 5,
+   "type": "PromptGenSaveVR180",
+   "pos": [
+    1200,
+    120
+   ],
+   "size": [
+    360,
+    400
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "stereo",
+     "type": "VR180_STEREO",
+     "link": 6
+    },
+    {
+     "name": "audio",
+     "type": "AUDIO",
+     "link": 9
+    },
+    {
+     "name": "name",
+     "type": "STRING",
+     "link": 10
+    },
+    {
+     "name": "fps",
+     "type": "FLOAT",
+     "link": 8,
+     "widget": {
+      "name": "fps"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "name": "path",
+     "type": "STRING",
+     "links": [
+      14
+     ],
+     "slot_index": 0
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PromptGenSaveVR180"
+   },
+   "widgets_values": [
+    30.0,
+    "vr180/clips/",
+    true,
+    true,
+    "mp4",
+    "h265 (libx265)",
+    18,
+    "medium",
+    "yuv420p",
+    "aac",
+    320
+   ],
+   "title": "Save VR180 Video (one clip per video)"
+  },
+  {
+   "id": 6,
+   "type": "PreviewImage",
+   "pos": [
+    1200,
+    560
+   ],
+   "size": [
+    420,
+    280
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 11
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": []
+  },
+  {
+   "id": 7,
+   "type": "PreviewImage",
+   "pos": [
+    1200,
+    880
+   ],
+   "size": [
+    420,
+    280
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 7
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "widgets_values": [],
+   "title": "Debug view"
+  },
+  {
+   "id": 9,
+   "type": "PromptGenJoinVideos",
+   "pos": [
+    1600,
+    120
+   ],
+   "size": [
+    380,
+    330
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip_path",
+     "type": "STRING",
+     "link": 14
+    },
+    {
+     "name": "index",
+     "type": "INT",
+     "link": 12
+    },
+    {
+     "name": "total",
+     "type": "INT",
+     "link": 13
+    }
+   ],
+   "outputs": [
+    {
+     "name": "path",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 0
+    },
+    {
+     "name": "status",
+     "type": "STRING",
+     "links": [],
+     "slot_index": 1
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "PromptGenJoinVideos"
+   },
+   "widgets_values": [
+    "vr180/joined",
+    true,
+    true,
+    320,
+    false
+   ],
+   "title": "Join Videos (runs on the last clip)"
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   3,
+   1,
+   "IMAGE"
+  ],
+  [
+   2,
+   2,
+   0,
+   3,
+   0,
+   "DA3_MODEL"
+  ],
+  [
+   3,
+   1,
+   0,
+   4,
+   0,
+   "IMAGE"
+  ],
+  [
+   4,
+   3,
+   0,
+   4,
+   1,
+   "DA3_GEOMETRY"
+  ],
+  [
+   5,
+   8,
+   0,
+   4,
+   3,
+   "VR180_SETTINGS"
+  ],
+  [
+   6,
+   4,
+   0,
+   5,
+   0,
+   "VR180_STEREO"
+  ],
+  [
+   7,
+   4,
+   3,
+   7,
+   0,
+   "IMAGE"
+  ],
+  [
+   8,
+   1,
+   1,
+   5,
+   3,
+   "FLOAT"
+  ],
+  [
+   9,
+   1,
+   2,
+   5,
+   1,
+   "AUDIO"
+  ],
+  [
+   10,
+   1,
+   3,
+   5,
+   2,
+   "STRING"
+  ],
+  [
+   11,
+   4,
+   1,
+   6,
+   0,
+   "IMAGE"
+  ],
+  [
+   12,
+   1,
+   4,
+   9,
+   1,
+   "INT"
+  ],
+  [
+   13,
+   1,
+   5,
+   9,
+   2,
+   "INT"
+  ],
+  [
+   14,
+   5,
+   0,
+   9,
+   0,
+   "STRING"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "notes": "Several mono videos in, one joined 180 degree side-by-side (VR180 LR) video out. Put one video path per line in the Video List Loader (optional trim: 'path | start_frame | max_frames'). Run once with auto_increment off to check the preview, set index back to 0 and auto_increment on, then click 'Queue all videos'. Each run processes one video and saves it to vr180/clips/. The run of the last video joins all clips into vr180/joined_00001_180_LR.mp4."
+ },
+ "version": 0.4
+}

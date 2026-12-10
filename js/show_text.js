@@ -1,6 +1,7 @@
 // Show / Save Text and Save Settings: show the text and the saved file name on the node after a run.
 // Depth to VR180 Stereo and VR180 to Flat: show their info text. Random Float / Get Setting: show the value.
-// Load Text / Image File and Load Settings: show the file that was loaded.
+// Join Videos: show what it did.
+// Load Text / Image File, Load Settings and Video List Loader: show the file that was loaded.
 import { app } from "../../scripts/app.js";
 import { NODES, chain, readOnlyBox, redraw } from "./common.js";
 
@@ -9,7 +10,7 @@ const join = (value) => (Array.isArray(value) ? value.join("\n") : String(value 
 app.registerExtension({
     name: "promptgen.showText",
     async beforeRegisterNodeDef(nodeType, nodeData) {
-        if ([NODES.stereo, NODES.stereoOld, NODES.vr180ToFlat].includes(nodeData.name)) {
+        if ([NODES.stereo, NODES.stereoOld, NODES.vr180ToFlat, NODES.joinVideos].includes(nodeData.name)) {
             chain(nodeType, "onExecuted", function (message) {
                 readOnlyBox(this, "info_text", { maxLines: 4 }).value = join(message?.text);
                 redraw(this);
@@ -23,7 +24,7 @@ app.registerExtension({
             });
             return;
         }
-        if ([NODES.loadTextFile, NODES.loadImageFile, NODES.loadSettings].includes(nodeData.name)) {
+        if ([NODES.loadTextFile, NODES.loadImageFile, NODES.loadSettings, NODES.videoList].includes(nodeData.name)) {
             chain(nodeType, "onExecuted", function (message) {
                 readOnlyBox(this, "loaded_file", { maxLines: 2 }).value = "Loaded: " + join(message?.loaded);
                 redraw(this);

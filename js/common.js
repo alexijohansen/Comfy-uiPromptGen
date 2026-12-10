@@ -22,6 +22,8 @@ export const NODES = {
     pairedFilenames: "PromptGenPairedFilenames",
     loadTextFile: "PromptGenLoadTextFile",
     loadImageFile: "PromptGenLoadImageFile",
+    videoList: "PromptGenVideoList",
+    joinVideos: "PromptGenJoinVideos",
 };
 
 export function getWidget(node, name) {
