@@ -441,7 +441,7 @@ class PromptGenSaveVR180:
                 "write_vr180_metadata": ("BOOLEAN", {"default": True,
                                                      "tooltip": "Write VR180 info into the file, for YouTube and "
                                                                 "players that read it (mp4/mov)."}),
-                **encoder_inputs(codec="h265 (libx265)", crf=18, preset="medium", containers=["mp4", "mov", "mkv"]),
+                **encoder_inputs(codec="h265 (libx265)", crf=14, preset="slow", containers=["mp4", "mov", "mkv"]),
             },
             "optional": {
                 "audio": ("AUDIO", {"tooltip": "The sound, e.g. 'audio' from the Batch Video Loader."}),

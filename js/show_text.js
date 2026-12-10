@@ -26,7 +26,8 @@ app.registerExtension({
         }
         if ([NODES.loadTextFile, NODES.loadImageFile, NODES.loadSettings, NODES.videoList].includes(nodeData.name)) {
             chain(nodeType, "onExecuted", function (message) {
-                readOnlyBox(this, "loaded_file", { maxLines: 2 }).value = "Loaded: " + join(message?.loaded);
+                readOnlyBox(this, "loaded_file", { maxLines: 2 }).value =
+                    (message?.done?.[0] ? "" : "Loaded: ") + join(message?.loaded);
                 redraw(this);
             });
             return;

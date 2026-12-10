@@ -44,8 +44,14 @@ app.registerExtension({
 
         // After a run, make sure the field shows at least the next number.
         chain(nodeType, "onExecuted", function (message) {
-            const next = Number(message?.next_number?.[0]);
             const widget = getWidget(this, widgetName);
+            // The list is done: the backend asks to go back to the start.
+            const reset = Number(message?.reset_number?.[0]);
+            if (widget && Number.isFinite(reset)) {
+                setNumber(this, widget, reset);
+                return;
+            }
+            const next = Number(message?.next_number?.[0]);
             if (widget && Number.isFinite(next) && next > Number(widget.value)) setNumber(this, widget, next);
         });
     },

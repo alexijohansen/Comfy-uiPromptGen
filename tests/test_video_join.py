@@ -225,20 +225,20 @@ def test_join_node_waits_for_the_last_clip_then_joins(out):
     args = dict(total=3, filename_prefix="vr180/joined", add_180_LR_suffix=True, write_vr180_metadata=True,
                 audio_bitrate_kbps=192, delete_clips_after_join=False)
     for i in (0, 1):
-        res = node.run(clips[i], i, **args)
+        res = node.run(clip_path=clips[i], index=i, unique_id="9", **args)
         assert res["result"][0] == "" and "Waiting" in res["result"][1]
-    res = node.run(clips[2], 2, **args)
+    res = node.run(clip_path=clips[2], index=2, unique_id="9", **args)
     path = res["result"][0]
     assert path == str(out / "vr180" / "joined_00001_180_LR.mp4")
     assert float(probe_clip(path).duration) == pytest.approx(1.5)
     assert b"sv3d" in Path(path).read_bytes() and res["ui"]["saved_file"] == ["vr180/joined_00001_180_LR.mp4"]
 
     # Redo the middle clip only: joins again into a new file, the clips stay.
-    res = node.run(clips[1], 1, **args)
+    res = node.run(clip_path=clips[1], index=1, unique_id="9", **args)
     assert res["result"][0].endswith("joined_00002_180_LR.mp4")
 
     # A new job (index 0) forgets the old clips; deleting the clips afterwards.
-    res = node.run(clips[0], 0, **{**args, "total": 1, "delete_clips_after_join": True})
+    res = node.run(clip_path=clips[0], index=0, unique_id="9", **{**args, "total": 1, "delete_clips_after_join": True})
     assert res["result"][0].endswith("joined_00003_180_LR.mp4") and not os.path.exists(clips[0])
     assert os.path.exists(clips[1])
 
@@ -259,8 +259,12 @@ def test_video_list_loader_walks_the_list(out):
     res = node.run(videos, 0, True, "stop", 0, 0, unique_id="1")  # same widget value: counts on
     frames, _, _, name, index, _ = res["result"]
     assert frames.shape[0] == 4 and name == "second" and index == 1
-    with pytest.raises(RuntimeError, match="done"):
-        node.run(videos, 0, True, "stop", 0, 0, unique_id="1")
+    # After the last video: no error, the rest of the workflow is skipped and the index goes back to 0.
+    res = node.run(videos, 0, True, "stop", 0, 0, unique_id="1")
+    assert "done" in res["ui"]["loaded"][0] and res["ui"]["reset_number"] == [0]
+    assert res["result"] == (None,) * 6
+    res = node.run(videos, 0, True, "stop", 0, 0, unique_id="1")  # starts over from the widget value
+    assert res["result"][3] == "first"
     # in / out times (set with the player) are turned into frames with the video's fps (10 here)
     res = node.run("second.mp4 | in 0.5 | out 1.2", 0, False, "stop", 0, 0, unique_id="2")
     assert res["result"][0].shape[0] == 7
@@ -273,3 +277,32 @@ def test_video_list_loader_reports_every_missing_file_up_front(out):
         PromptGenVideoList().run("nope.mp4\nalso_nope.mp4", 0, True, "stop")
     with pytest.raises(ValueError, match="empty"):
         PromptGenVideoList().run("# only a comment", 0, True, "stop")
+
+
+def test_join_node_keeps_clips_when_the_prefix_changes_between_runs(out):
+    pytest.importorskip("av")
+    from promptgen.nodes.video_join import PromptGenJoinVideos
+
+    clips = [_clip(out / f"c{i}.mp4", 12, 24) for i in range(2)]
+    node = PromptGenJoinVideos()
+    args = dict(total=2, add_180_LR_suffix=False, write_vr180_metadata=False, audio_bitrate_kbps=192,
+                delete_clips_after_join=False, unique_id="5")
+    res = node.run(clip_path=clips[0], index=0, filename_prefix="vr180/strength0.1", **args)
+    assert "Waiting for clip(s) 1" in res["result"][1]
+    res = node.run(clip_path=clips[1], index=1, filename_prefix="vr180/strength0.3", **args)
+    assert res["result"][0] == str(out / "vr180" / "strength0.3_00001.mp4")
+
+
+def test_join_node_joins_typed_files_right_away(out):
+    pytest.importorskip("av")
+    from promptgen.core.video_join import probe_clip
+    from promptgen.nodes.video_join import PromptGenJoinVideos
+
+    _clip(out / "a.mp4", 12, 24)
+    b = _clip(out / "b.mp4", 24, 24)
+    res = PromptGenJoinVideos().run("vr180/joined", True, False, 192, False,
+                                    join_these_files=f"a.mp4\n# skipped\n\"{b}\"\n", unique_id="3")
+    assert res["result"][0].endswith("joined_00001_180_LR.mp4")
+    assert float(probe_clip(res["result"][0]).duration) == pytest.approx(1.5)
+    with pytest.raises(FileNotFoundError, match="1 file"):
+        PromptGenJoinVideos().run("vr180/joined", True, False, 192, False, join_these_files="nope.mp4")

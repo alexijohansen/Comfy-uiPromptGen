@@ -346,8 +346,8 @@
     true,
     "mp4",
     "h265 (libx265)",
-    18,
-    "medium",
+    14,
+    "slow",
     "yuv420p",
     "aac",
     320

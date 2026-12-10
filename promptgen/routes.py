@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 
 from .comfy import output_dir
+from .core.counting import reset_counter
 from .core.settings import SETTINGS_EXTENSIONS
 from .core.textfiles import IMAGE_EXTENSIONS, TEXT_EXTENSIONS, list_files, resolve_folder
 from .core.video import VIDEO_EXTENSIONS, VideoStream
@@ -35,6 +36,12 @@ if PromptServer is not None:
             return web.json_response({"total": len(list_files(path, extensions)), "folder": path})
         except (OSError, ValueError) as e:
             return web.json_response({"error": str(e)}, status=400)
+
+    @PromptServer.instance.routes.get("/promptgen/reset_counter")
+    async def reset_counter_route(request):
+        """Forget a node's auto-increment count (used by 'Render & join all videos' to start at the first video)."""
+        reset_counter((request.query.get("kind", ""), request.query.get("node", "")))
+        return web.json_response({"ok": True})
 
     def _video_path(request) -> str:
         """The video named by ?path=... (as written in the Video List Loader). Only video files are served."""

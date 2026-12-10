@@ -24,6 +24,11 @@ def take_number(key: Hashable, widget_value: int, auto_increment: bool) -> int:
     return n
 
 
+def reset_counter(key: Hashable) -> None:
+    """Forget one node's count, so it starts again from its widget value."""
+    _state.pop(key, None)
+
+
 def reset_all() -> None:
     """Forget all counters (used by tests)."""
     _state.clear()
