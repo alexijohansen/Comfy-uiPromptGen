@@ -14,6 +14,7 @@ All nodes are in the **PromptGen** category of the node menu, the video nodes in
 | [PromptGen Random Float](#promptgen-random-float) | A random number between min and max, for example for the KSampler's `cfg` |
 | [PromptGen Batch Text Loader](#promptgen-batch-text-loader) | Loads the next `.txt` file from a folder on every run |
 | [PromptGen Batch Image Loader](#promptgen-batch-image-loader) | Loads the next image from a folder on every run |
+| [PromptGen Random Image Loader](#promptgen-random-image-loader) | Loads a random image from a folder on every run |
 | [PromptGen Save Settings](#promptgen-save-settings) | Saves the prompts, KSampler settings, seed, model, LoRAs and resolution as a `.json` file |
 | [PromptGen Load Settings](#promptgen-load-settings) | Loads a saved settings `.json` back: prompts, seed, steps, cfg, sampler, scheduler, size, one file or the whole folder |
 | [PromptGen Get Setting](#promptgen-get-setting) | Reads any one value from a settings `.json` by key, for example `loras.0.name` |
@@ -240,6 +241,27 @@ Works like the Batch Text Loader, but for images. Each run loads the next image 
 **Queue range button:** queues one run for every index from `queue_from` to `queue_to`, for example 10 to 19 queues the 11th to the 20th image. Each run loads exactly its own image. With **stop**, a range past the last image is cut off at the end of the folder. Afterwards `index` shows `queue_to + 1`, so **Queue all images** carries on from there. With `random_order` on, the indexes refer to places in the shuffled order.
 
 Supported files: `.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.gif` (first frame), `.tif` and `.tiff`, directly in the folder (not in subfolders).
+
+### PromptGen Random Image Loader
+
+Loads a random image from a folder every time you queue, for example a random reference picture for img2img or IPAdapter. The `seed` picks the image, so it works like a KSampler seed: set its **control after generate** to **randomize** for a new random image every run, or to **fixed** to load the same image again and reproduce a run.
+
+| Input | Type | Description |
+|---|---|---|
+| `folder` | STRING | A full path such as `D:\renders`, or a folder inside ComfyUI's `output` folder. Empty means the `output` folder itself. |
+| `seed` | INT | Picks the image. The same seed and the same files always give the same image. |
+
+| Output | Type | Description |
+|---|---|---|
+| `image` | IMAGE | The image, the same as Load Image gives (EXIF rotation applied). |
+| `mask` | MASK | From the image's transparency, 1 where it is transparent. A small 64x64 mask of zeros for images without transparency. |
+| `name` | STRING | The file name without extension. |
+| `index` | INT | The image's place in the folder, sorted by name (`0` is the first). |
+| `total` | INT | How many images are in the folder. |
+
+The node shows the file it loaded. A file that can't be read is skipped and another random one is loaded instead; the node lists what it skipped. Images can repeat from one run to the next, like rolling a die. To go through every image once in a random order, use the Batch Image Loader with `random_order` on.
+
+Supported files: the same as the Batch Image Loader, directly in the folder (not in subfolders).
 
 ### PromptGen Paired Filenames
 
@@ -1101,7 +1123,7 @@ comfyui-promptgen/
       text.py              Line List, Template, Show / Save Text
       counter.py           Counter
       random_float.py      Random Float
-      batch.py             Batch Text Loader, Batch Image Loader (shared base class)
+      batch.py             Batch Text Loader, Batch Image Loader (shared base class), Random Image Loader
       settings.py          Save Settings, Load Settings, Get Setting
       ollama.py            Ollama Rewrite
       video.py             Batch Video Loader, Depth to VR180 Stereo (+ advanced settings, old version),

@@ -1,4 +1,4 @@
-"""Batch Text Loader and Batch Image Loader: load the next file from a folder on every run.
+"""Batch Text / Image Loader: load the next file from a folder on every run. Random Image Loader: a random one.
 
 BatchFolderNode is also the base of the video loaders in video.py and vr180_flat.py.
 """
@@ -11,7 +11,8 @@ from ..comfy import CATEGORY, log, output_dir
 from ..core.counting import batch_position, shuffled_order, take_number
 from ..core.textfiles import (IMAGE_EXTENSIONS, TEXT_EXTENSIONS, explain_error, folder_fingerprint,
                               folder_unreachable_message, list_files, read_text_file, resolve_folder)
-from .common import INT_MAX, SEED_MAX, AutoIncrementNode, auto_increment_input, folder_input, load_image_tensors
+from .common import (INT_MAX, SEED_MAX, AutoIncrementNode, auto_increment_input, folder_input, load_image_tensors,
+                     seed_input)
 
 WHEN_DONE = ["stop", "start over"]
 
@@ -180,3 +181,75 @@ class PromptGenBatchImage(BatchFolderNode):
 
     def load(self, path):
         return load_image_tensors(path)
+
+
+class PromptGenRandomImage:
+    """Random Image Loader: a random image from a folder on every run, picked by a seed."""
+
+    DESCRIPTION = (
+        "Loads a random image (png, jpg, webp, ...) from a folder. With the seed's 'control after generate' on "
+        "randomize, every run picks a new random image; on fixed, the same image again, so a run can be "
+        "reproduced. 'folder' is a full path or a folder inside ComfyUI's output folder. Unreadable files are "
+        "skipped. Outputs the image, its mask (from transparency) and the file name without extension."
+    )
+    EXTENSIONS = IMAGE_EXTENSIONS
+    CATEGORY = CATEGORY
+    FUNCTION = "run"
+    RETURN_TYPES = ("IMAGE", "MASK", "STRING", "INT", "INT")
+    RETURN_NAMES = ("image", "mask", "name", "index", "total")
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "folder": folder_input(),
+                "seed": seed_input("Picks the image. Set 'control after generate' to randomize for a new random "
+                                   "image every run, or fixed to load the same one again."),
+            },
+        }
+
+    @classmethod
+    def IS_CHANGED(cls, folder="", seed=0, **kwargs):
+        # A new seed, or files added to / removed from the folder, make the node run again.
+        files = folder_fingerprint(resolve_folder(folder, output_dir()), cls.EXTENSIONS)
+        return f"{seed}|{files}"
+
+    def load(self, path: str) -> tuple:
+        return load_image_tensors(path)
+
+    def run(self, folder, seed):
+        path = resolve_folder(folder, output_dir())
+        files = list_files(path, self.EXTENSIONS)
+        total = len(files)
+        if total == 0:
+            raise FileNotFoundError(f"No {'/'.join(self.EXTENSIONS)} files in {path}")
+
+        # The seed's shuffled order: the first file is the pick, the rest are the fallbacks if it can't be read.
+        skipped: list[str] = []
+        for position in shuffled_order(total, seed):
+            fname = files[position]
+            file_path = os.path.join(path, fname)
+            try:
+                outputs = self.load(file_path)
+                break
+            except Exception as e:  # noqa: BLE001 - any broken file is skipped, see is_fatal for the exceptions
+                if is_fatal(e):
+                    raise
+                reason = explain_error(e)
+                log.error("[PromptGen] %s could not load %s: %s. Trying another random file.",
+                          self.__class__.__name__, file_path, reason)
+                skipped.append(f"{fname}: {reason}")
+            if not os.path.isdir(path):
+                raise NoLoadableFileError(self._gave_up(path, skipped, folder_unreachable_message(path)))
+            if len(skipped) >= min(total, MAX_SKIPPED):
+                hint = ("every file in the folder failed" if len(skipped) >= total else
+                        f"{len(skipped)} files in a row failed, so the drive may be failing or disconnected")
+                raise NoLoadableFileError(self._gave_up(path, skipped, hint))
+
+        loaded = [f"{position + 1}/{total}: {fname}"]
+        if skipped:
+            loaded.append(f"Skipped {len(skipped)} unreadable file(s): " + "; ".join(skipped))
+        return {"ui": {"loaded": loaded},
+                "result": (*outputs, os.path.splitext(fname)[0], position, total)}
+
+    _gave_up = BatchFolderNode._gave_up

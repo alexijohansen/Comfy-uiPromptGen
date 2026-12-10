@@ -1,6 +1,6 @@
 """Node registry. Node IDs must not change: saved workflows refer to them."""
 
-from .nodes.batch import PromptGenBatchImage, PromptGenBatchText
+from .nodes.batch import PromptGenBatchImage, PromptGenBatchText, PromptGenRandomImage
 from .nodes.compositing import PromptGenColorKey, PromptGenCompositeImage, PromptGenRefineMask
 from .nodes.counter import PromptGenCounter
 from .nodes.crop_composite import PromptGenCompositeFrames, PromptGenCropForVideo
@@ -25,6 +25,7 @@ _NODES = {
     "PromptGenRandomFloat": (PromptGenRandomFloat, "PromptGen Random Float"),
     "PromptGenBatchText": (PromptGenBatchText, "PromptGen Batch Text Loader"),
     "PromptGenBatchImage": (PromptGenBatchImage, "PromptGen Batch Image Loader"),
+    "PromptGenRandomImage": (PromptGenRandomImage, "PromptGen Random Image Loader"),
     "PromptGenSaveSettings": (PromptGenSaveSettings, "PromptGen Save Settings"),
     "PromptGenLoadSettings": (PromptGenLoadSettings, "PromptGen Load Settings"),
     "PromptGenGetSetting": (PromptGenGetSetting, "PromptGen Get Setting"),

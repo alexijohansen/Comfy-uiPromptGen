@@ -10,6 +10,7 @@ export const NODES = {
     counter: "PromptGenCounter",
     batchText: "PromptGenBatchText",
     batchImage: "PromptGenBatchImage",
+    randomImage: "PromptGenRandomImage",
     batchVideo: "PromptGenBatchVideo",
     batchVR180ToFlat: "PromptGenBatchVR180ToFlat",
     vr180ToFlat: "PromptGenVR180ToFlat",
