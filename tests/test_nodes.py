@@ -177,3 +177,51 @@ def test_huge_text_file_is_refused(tmp_path, monkeypatch):
         textfiles.read_text_file(str(path))
     monkeypatch.setattr(textfiles, "MAX_TEXT_FILE_BYTES", 1000)
     assert textfiles.read_text_file(str(path)) == "x" * 100
+
+
+def test_counter_queue_range_uses_stamped_numbers():
+    counter = PromptGenCounter()
+    inputs = PromptGenCounter.INPUT_TYPES()
+    assert {"queue_from", "queue_to"} <= set(inputs["required"]) and "job" in inputs["optional"]
+    # a range 5..7 queued while the field already showed 8: every run gets exactly its own number
+    names = [counter.run("prompt", 4, 8, True, 5, 7, job=f'{{"number": {n}}}', unique_id="3")["result"]
+             for n in (5, 6, 7)]
+    assert names == [(5, "prompt_0005"), (6, "prompt_0006"), (7, "prompt_0007")]
+
+
+def test_counter_two_ranges_back_to_back_stay_separate():
+    counter = PromptGenCounter()
+    # the button stamps each run, so a second range queued behind the first doesn't continue the first
+    stamped = [1, 2, 3, 20, 21]
+    got = [counter.run("p", 2, 99, True, job=f'{{"number": {n}}}', unique_id="1")["result"][0] for n in stamped]
+    assert got == stamped
+
+
+def test_counter_plain_run_after_range_starts_at_field():
+    counter = PromptGenCounter()
+    assert counter.run("p", 4, 13, True, unique_id="1")["result"][0] == 13     # counting: next would be 14
+    for n in (5, 6, 7, 8, 9, 10, 11, 12):
+        counter.run("p", 4, 13, True, job=f'{{"number": {n}}}', unique_id="1")
+    # the button left the field at 13 (one after the range): a plain Run uses 13, not the old count's 14
+    assert counter.run("p", 4, 13, True, unique_id="1")["result"][0] == 13
+    assert counter.run("p", 4, 13, True, unique_id="1")["result"][0] == 14
+
+
+def test_counter_range_run_ui_and_auto_increment_off():
+    counter = PromptGenCounter()
+    assert counter.run("p", 4, 1, True, job='{"number": 4}', unique_id="1")["ui"] == {"next_number": [5]}
+    off = counter.run("p", 4, 1, False, job='{"number": 4}', unique_id="1")
+    assert off["result"][0] == 4 and off["ui"] == {}
+    # no job: unchanged behaviour
+    assert counter.run("p", 4, 7, False, unique_id="1")["result"] == (7, "p_0007")
+
+
+@pytest.mark.parametrize("job", ["nope", '{"n": 1}', '{"number": "x"}', '{"number": -1}', "[1]"])
+def test_counter_rejects_bad_job(job):
+    with pytest.raises(ValueError):
+        PromptGenCounter().run("p", 4, 1, True, job=job, unique_id="1")
+
+
+def test_counter_old_call_without_new_inputs_still_works():
+    # older saved workflows have no queue_from / queue_to / job
+    assert PromptGenCounter().run("prompt", 4, 1, True, unique_id="2")["result"] == (1, "prompt_0001")

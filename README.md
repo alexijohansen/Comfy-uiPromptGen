@@ -158,6 +158,7 @@ Gives every run its own number, for numbered file names.
 | `digits` | INT | How many digits the number is padded to: `4` gives `0001`. Default 4. |
 | `current_number` | INT | The number to use next. Type a number to jump to it. |
 | `auto_increment` | BOOLEAN | On (the default): the number goes up by 1 on every run, also when you queue a batch of runs at once. Off: the same number every run. |
+| `queue_from` / `queue_to` | INT | The range the **Queue range** button queues, both included. Defaults 1 and 10. |
 
 | Output | Type | Description |
 |---|---|---|
@@ -167,6 +168,8 @@ Gives every run its own number, for numbered file names.
 Notes:
 - The count is kept in the workflow (the `current_number` field) and in memory, never in a file. After you restart ComfyUI, counting continues from the number shown in the field.
 - Queueing a batch of 5 gives 1, 2, 3, 4, 5.
+
+**Queue range button:** queues one run for every number from `queue_from` to `queue_to`, for example 5 to 12 queues 8 runs numbered 5, 6, ... 12. Each run is sent with its own number, so the rest of the workflow is taken as it is when you click, and seeds set to randomize still change on every run, like a normal batch. You can change settings and click again to queue a second range behind the first: the two don't mix. With `auto_increment` on, `current_number` shows `queue_to + 1` afterwards, so a plain Run carries on from there. With it off, `current_number` is left as it is.
 
 ### PromptGen Random Float
 

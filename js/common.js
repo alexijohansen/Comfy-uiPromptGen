@@ -72,6 +72,13 @@ export function chain(nodeType, method, fn) {
     };
 }
 
+// Remove an input that only a button fills in, so it is neither shown on the node nor saved with the workflow.
+export function hideInput(node, name) {
+    node.widgets = node.widgets?.filter((w) => w.name !== name);
+    const slot = node.inputs?.findIndex((i) => i.name === name) ?? -1;
+    if (slot >= 0) node.removeInput(slot);
+}
+
 // A small popup message (falls back to the console).
 export function notify(severity, summary, detail) {
     const toast = app.extensionManager?.toast;

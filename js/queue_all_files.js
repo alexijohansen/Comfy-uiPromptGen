@@ -4,7 +4,7 @@
 // Join Videos joins them on the last run. No need to touch index or auto_increment.
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { NODES, chain, countFiles, getWidget, notify } from "./common.js";
+import { NODES, chain, countFiles, getWidget, hideInput, notify } from "./common.js";
 
 // node ID -> what the button counts (matches KINDS in promptgen/routes.py)
 const BUTTONS = {
@@ -86,13 +86,6 @@ async function queueAll(node, { kind, list, title, noun }) {
     }
     notify("info", title, `Queueing ${remaining} run(s), ${noun} ${index + 1}-${index + remaining} of ${total}.`);
     await app.queuePrompt(0, remaining);
-}
-
-// Inputs only the button fills in: not shown on the node and not saved with the workflow.
-function hideInput(node, name) {
-    node.widgets = node.widgets?.filter((w) => w.name !== name);
-    const slot = node.inputs?.findIndex((i) => i.name === name) ?? -1;
-    if (slot >= 0) node.removeInput(slot);
 }
 
 app.registerExtension({
