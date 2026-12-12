@@ -6,6 +6,8 @@ import random
 from collections.abc import Hashable
 
 _state: dict[Hashable, dict[str, int]] = {}
+# Random Image Loader with no_repeats: per node, the folder and the files already used this round.
+_used: dict[Hashable, dict] = {}
 
 
 def take_number(key: Hashable, widget_value: int, auto_increment: bool) -> int:
@@ -30,8 +32,17 @@ def reset_counter(key: Hashable) -> None:
 
 
 def reset_all() -> None:
-    """Forget all counters (used by tests)."""
+    """Forget all counters and used-file lists (used by tests)."""
     _state.clear()
+    _used.clear()
+
+
+def used_files(key: Hashable, folder: str) -> set[str]:
+    """The files one node already used this round, as a set to update. A different folder starts a new round."""
+    entry = _used.get(key)
+    if entry is None or entry["folder"] != folder:
+        entry = _used[key] = {"folder": folder, "used": set()}
+    return entry["used"]
 
 
 def batch_position(index: int, total: int, when_done: str) -> tuple[int, int]:

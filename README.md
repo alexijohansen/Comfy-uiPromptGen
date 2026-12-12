@@ -14,7 +14,7 @@ All nodes are in the **PromptGen** category of the node menu, the video nodes in
 | [PromptGen Random Float](#promptgen-random-float) | A random number between min and max, for example for the KSampler's `cfg` |
 | [PromptGen Batch Text Loader](#promptgen-batch-text-loader) | Loads the next `.txt` file from a folder on every run |
 | [PromptGen Batch Image Loader](#promptgen-batch-image-loader) | Loads the next image from a folder on every run |
-| [PromptGen Random Image Loader](#promptgen-random-image-loader) | Loads a random image from a folder on every run |
+| [PromptGen Random Image Loader](#promptgen-random-image-loader) | Loads a random image from a folder on every run, each image once before any repeats |
 | [PromptGen Save Settings](#promptgen-save-settings) | Saves the prompts, KSampler settings, seed, model, LoRAs and resolution as a `.json` file |
 | [PromptGen Load Settings](#promptgen-load-settings) | Loads a saved settings `.json` back: prompts, seed, steps, cfg, sampler, scheduler, size, one file or the whole folder |
 | [PromptGen Get Setting](#promptgen-get-setting) | Reads any one value from a settings `.json` by key, for example `loras.0.name` |
@@ -244,12 +244,13 @@ Supported files: `.png`, `.jpg`, `.jpeg`, `.webp`, `.bmp`, `.gif` (first frame),
 
 ### PromptGen Random Image Loader
 
-Loads a random image from a folder every time you queue, for example a random reference picture for img2img or IPAdapter. The `seed` picks the image, so it works like a KSampler seed: set its **control after generate** to **randomize** for a new random image every run, or to **fixed** to load the same image again and reproduce a run.
+Loads a random image from a folder every time you queue, for example a random reference picture for img2img or IPAdapter. With `no_repeats` on (the default), every image in the folder is used once before any image comes again; then a new round starts and all images are back in play. Set the seed's **control after generate** to **randomize** so every round comes in a different order.
 
 | Input | Type | Description |
 |---|---|---|
 | `folder` | STRING | A full path such as `D:\renders`, or a folder inside ComfyUI's `output` folder. Empty means the `output` folder itself. |
-| `seed` | INT | Picks the image. The same seed and the same files always give the same image. |
+| `seed` | INT | Picks the image. With `no_repeats` off, the same seed and the same files always give the same image, so **fixed** reproduces a run. |
+| `no_repeats` | BOOLEAN | On (the default): the node remembers which images it already used and picks only from the rest, until every image was used once. The node then shows for example `(4 of 10 used this round)`. The node runs on every Queue, even with a fixed seed. Images you add or remove are picked up. The memory is cleared when ComfyUI restarts or `folder` changes. Off: every run is an independent random pick, so images can repeat. |
 
 | Output | Type | Description |
 |---|---|---|
@@ -259,7 +260,7 @@ Loads a random image from a folder every time you queue, for example a random re
 | `index` | INT | The image's place in the folder, sorted by name (`0` is the first). |
 | `total` | INT | How many images are in the folder. |
 
-The node shows the file it loaded. A file that can't be read is skipped and another random one is loaded instead; the node lists what it skipped. Images can repeat from one run to the next, like rolling a die. To go through every image once in a random order, use the Batch Image Loader with `random_order` on.
+The node shows the file it loaded. A file that can't be read is skipped and another random one is loaded instead; the node lists what it skipped. With `no_repeats`, an unreadable file is not tried again until the next round.
 
 Supported files: the same as the Batch Image Loader, directly in the folder (not in subfolders).
 

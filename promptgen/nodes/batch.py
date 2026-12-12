@@ -6,9 +6,10 @@ BatchFolderNode is also the base of the video loaders in video.py and vr180_flat
 from __future__ import annotations
 
 import os
+import random
 
 from ..comfy import CATEGORY, log, output_dir
-from ..core.counting import batch_position, shuffled_order, take_number
+from ..core.counting import batch_position, shuffled_order, take_number, used_files
 from ..core.textfiles import (IMAGE_EXTENSIONS, TEXT_EXTENSIONS, explain_error, folder_fingerprint,
                               folder_unreachable_message, list_files, read_text_file, resolve_folder)
 from .common import (INT_MAX, SEED_MAX, AutoIncrementNode, auto_increment_input, folder_input, load_image_tensors,
@@ -187,9 +188,10 @@ class PromptGenRandomImage:
     """Random Image Loader: a random image from a folder on every run, picked by a seed."""
 
     DESCRIPTION = (
-        "Loads a random image (png, jpg, webp, ...) from a folder. With the seed's 'control after generate' on "
-        "randomize, every run picks a new random image; on fixed, the same image again, so a run can be "
-        "reproduced. 'folder' is a full path or a folder inside ComfyUI's output folder. Unreadable files are "
+        "Loads a random image (png, jpg, webp, ...) from a folder. With no_repeats on, every image is used once "
+        "before any image comes again; then a new round starts. With the seed's 'control after generate' on "
+        "randomize, every run picks a new random image; with no_repeats off and the seed on fixed, the same "
+        "image again. 'folder' is a full path or a folder inside ComfyUI's output folder. Unreadable files are "
         "skipped. Outputs the image, its mask (from transparency) and the file name without extension."
     )
     EXTENSIONS = IMAGE_EXTENSIONS
@@ -204,12 +206,21 @@ class PromptGenRandomImage:
             "required": {
                 "folder": folder_input(),
                 "seed": seed_input("Picks the image. Set 'control after generate' to randomize for a new random "
-                                   "image every run, or fixed to load the same one again."),
+                                   "image every run, or fixed to load the same one again (with no_repeats off)."),
+                # Last, so workflows saved before this input existed keep their widget values in place.
+                "no_repeats": ("BOOLEAN", {
+                    "default": True, "label_on": "on", "label_off": "off",
+                    "tooltip": "On: every image is used once before any image comes again, then a new round "
+                               "starts. Remembered until ComfyUI restarts or the folder changes. Off: every run "
+                               "is an independent random pick, so images can repeat."}),
             },
+            "hidden": {"unique_id": "UNIQUE_ID"},
         }
 
     @classmethod
-    def IS_CHANGED(cls, folder="", seed=0, **kwargs):
+    def IS_CHANGED(cls, folder="", seed=0, no_repeats=True, **kwargs):
+        if no_repeats:
+            return float("nan")  # always run: every run must move on to an unused image
         # A new seed, or files added to / removed from the folder, make the node run again.
         files = folder_fingerprint(resolve_folder(folder, output_dir()), cls.EXTENSIONS)
         return f"{seed}|{files}"
@@ -217,17 +228,29 @@ class PromptGenRandomImage:
     def load(self, path: str) -> tuple:
         return load_image_tensors(path)
 
-    def run(self, folder, seed):
+    def run(self, folder, seed, no_repeats=True, unique_id=None):
         path = resolve_folder(folder, output_dir())
         files = list_files(path, self.EXTENSIONS)
         total = len(files)
         if total == 0:
             raise FileNotFoundError(f"No {'/'.join(self.EXTENSIONS)} files in {path}")
 
-        # The seed's shuffled order: the first file is the pick, the rest are the fallbacks if it can't be read.
+        if no_repeats:
+            used = used_files(("random_image", unique_id), path)
+            used &= set(files)  # forget files that were removed from the folder
+            if len(used) >= total:
+                used.clear()  # every image was used: a new round
+            fresh = [f for f in files if f not in used]
+            # The unused images first; the used ones are only a fallback if none of the unused can be read.
+            candidates = (_shuffled(fresh, f"{seed}:{len(used)}") +
+                          _shuffled([f for f in files if f in used], f"{seed}:{len(used)}:used"))
+        else:
+            used = None
+            candidates = [files[i] for i in shuffled_order(total, seed)]
+
         skipped: list[str] = []
-        for position in shuffled_order(total, seed):
-            fname = files[position]
+        failed: list[str] = []
+        for fname in candidates:
             file_path = os.path.join(path, fname)
             try:
                 outputs = self.load(file_path)
@@ -239,6 +262,7 @@ class PromptGenRandomImage:
                 log.error("[PromptGen] %s could not load %s: %s. Trying another random file.",
                           self.__class__.__name__, file_path, reason)
                 skipped.append(f"{fname}: {reason}")
+                failed.append(fname)
             if not os.path.isdir(path):
                 raise NoLoadableFileError(self._gave_up(path, skipped, folder_unreachable_message(path)))
             if len(skipped) >= min(total, MAX_SKIPPED):
@@ -246,10 +270,24 @@ class PromptGenRandomImage:
                         f"{len(skipped)} files in a row failed, so the drive may be failing or disconnected")
                 raise NoLoadableFileError(self._gave_up(path, skipped, hint))
 
+        position = files.index(fname)
         loaded = [f"{position + 1}/{total}: {fname}"]
+        if used is not None:
+            if fname in used:
+                used.clear()  # all unused images were unreadable: start a new round with this one
+            used.add(fname)
+            used.update(failed)  # don't try unreadable files again this round
+            loaded[0] += f" ({len(used)} of {total} used this round)"
         if skipped:
             loaded.append(f"Skipped {len(skipped)} unreadable file(s): " + "; ".join(skipped))
         return {"ui": {"loaded": loaded},
                 "result": (*outputs, os.path.splitext(fname)[0], position, total)}
 
     _gave_up = BatchFolderNode._gave_up
+
+
+def _shuffled(items: list[str], seed: str) -> list[str]:
+    """items in a random but repeatable order for the seed."""
+    items = list(items)
+    random.Random(seed).shuffle(items)
+    return items
